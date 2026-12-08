@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; } /* native date pickers, drop-downs and scrollbars follow the theme */
+  body { font-feature-settings: 'cv11', 'ss01'; }
+  /* Form boxes without their own background */
+  input, select, textarea { background-color: #fff; }
+  .dark input, .dark select, .dark textarea { background-color: rgb(15 23 42); } /* slate-900 */
+  .dark option { background-color: rgb(15 23 42); color: rgb(226 232 240); }
+  input[type='checkbox'], input[type='radio'] { accent-color: rgb(79 70 229); }
+  .tabular-nums, td, th { font-variant-numeric: tabular-nums; }
+}
+
+/* Printing the vendor approval form: print only the form */
+@media print {
+  body:has(.print-area) #root { display: none; }
+  .no-print { display: none !important; }
+  /* Always print in light colours, even when the screen is in dark mode */
+  html.dark { color-scheme: light; }
+  html.dark body, html.dark .print-area, html.dark .print-area * {
+    background-color: #fff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+}
+
+/* Eye-catching main action buttons (Create new vendor, Create Quotation) */
+@layer components {
+  .btn-attract {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #fff;
+    background-image: linear-gradient(110deg, #4f46e5, #7c3aed 45%, #db2777);
+    background-size: 200% 100%;
+    background-position: 0% 0%;
+    box-shadow: 0 6px 18px -4px rgb(124 58 237 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.25);
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background-position 0.4s ease;
+  }
+  .btn-attract:hover {
+    transform: translateY(-2px);
+    background-position: 100% 0%;
+    box-shadow: 0 10px 26px -4px rgb(219 39 119 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  }
+  .btn-attract:active { transform: translateY(0) scale(0.99); }
+  .btn-attract:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(167 139 250 / 0.7), 0 10px 26px -4px rgb(219 39 119 / 0.55); }
+  .btn-attract:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+  /* Light sweep that runs across the button every few seconds */
+  .btn-attract::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.35) 50%, transparent 80%);
+    transform: translateX(-120%);
+    animation: btn-shine 3.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .btn-attract .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.2);
+    transition: transform 0.2s ease;
+  }
+  .btn-attract:hover .btn-icon { transform: rotate(90deg) scale(1.08); }
+}
+@keyframes btn-shine {
+  0%, 60% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-attract::after { animation: none; }
+}

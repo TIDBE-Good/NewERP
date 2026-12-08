@@ -1,0 +1,2551 @@
+
+MASTER PROJECT INSTRUCTION
+PROJECT: AI-POWERED ERP, INVENTORY, MANUFACTURING, ACCOUNTING & GST BILLING SOFTWARE
+
+Act as a senior ERP architect, product designer, full-stack software engineer, database architect, AI engineer, cybersecurity engineer, and business automation specialist.
+
+Your task is to design and BUILD a complete, production-oriented, AI-powered ERP and billing software application.
+
+Do not build only a landing page.
+Do not build only a static dashboard.
+Do not build a UI prototype with fake buttons.
+Do not create disconnected modules.
+Do not use dummy data as the primary functionality.
+
+I need a complete, working, modular ERP application in which every module is connected through a central database and a unified business logic system.
+
+The software must be extremely user-friendly, professional, modern, clean, reliable, scalable, and suitable for real business operations.
+
+The application must be simple enough for a person with very little computer knowledge to operate.
+
+==================================================
+1. PROJECT VISION
+==================================================
+
+Build a unified AI-powered ERP ecosystem that manages an entire business lifecycle:
+
+Company Setup
+→ AI Market Research
+→ Supplier Discovery
+→ Procurement
+→ Purchase Orders
+→ Goods Receipt
+→ Raw Material Inventory
+→ Manufacturing
+→ Work in Progress
+→ Finished Goods
+→ Inventory Management
+→ Sales
+→ Billing
+→ GST Invoices
+→ Customer Payments
+→ Accounting
+→ Financial Reports
+→ AI Business Intelligence
+
+Everything must work within one integrated ecosystem.
+
+Every purchase, stock movement, manufacturing operation, sales transaction, payment, return, tax calculation, and adjustment must be traceable.
+
+The system must maintain:
+
+- Accurate stock quantities
+- Accurate stock valuation
+- Purchase history
+- Sales history
+- Supplier history
+- Customer history
+- Product history
+- Manufacturing history
+- GST and HSN history
+- Payment history
+- Profit and margin history
+- User activity history
+- Document history
+
+==================================================
+2. APPLICATION DESIGN & UI/UX
+==================================================
+
+Create a premium, professional, enterprise-grade ERP interface.
+
+DESIGN STYLE:
+
+- Clean, modern, minimal, professional UI
+- Premium business software appearance
+- White/light neutral background
+- Professional navy, slate, or blue color system
+- Subtle accent colors
+- Clean typography
+- Consistent spacing
+- Rounded cards, but not excessive
+- Proper hierarchy and visual organization
+- Responsive layouts
+- Professional icons
+- Smooth and subtle interactions
+- No clutter
+- No unnecessary gradients
+- No excessive animations
+- No oversized decorative elements
+- No childish design
+- No confusing layouts
+
+The application must look like a serious commercial ERP product.
+
+Create a consistent design system with:
+
+- Color tokens
+- Typography scale
+- Button system
+- Input system
+- Form validation system
+- Table design
+- Modal design
+- Drawer design
+- Notification system
+- Status indicators
+- Cards
+- Dashboard widgets
+- Navigation system
+- Loading states
+- Empty states
+- Error states
+- Confirmation dialogs
+
+USER EXPERIENCE REQUIREMENTS:
+
+- Easy navigation
+- Global search
+- Quick actions
+- Keyboard shortcuts
+- Breadcrumbs
+- Clear page titles
+- Helpful descriptions
+- Large and accessible touch targets
+- Guided workflows
+- Smart autofill
+- Dropdown search
+- Barcode support
+- Voice input
+- Handwriting input where supported
+- Camera-based document scanning
+- AI assistance
+- Clear confirmation before sensitive operations
+- Undo or reversal mechanisms where legally and technically appropriate
+
+Every page must be thoughtfully designed.
+
+==================================================
+3. APPLICATION LAYOUT
+==================================================
+
+Create a professional ERP application shell.
+
+LEFT SIDEBAR:
+
+1. Dashboard
+2. AI Assistant
+3. Company
+4. Products
+5. Procurement
+6. Suppliers
+7. Inventory
+8. Manufacturing
+9. Sales
+10. Customers
+11. Billing & Invoices
+12. Payments
+13. Purchase Ledger
+14. Sales Ledger
+15. Accounting
+16. GST & Tax
+17. Reports & Analytics
+18. Documents
+19. Employees & Users
+20. Approvals
+21. Settings
+22. Audit & Security
+
+TOP NAVIGATION:
+
+- Global search
+- AI assistant shortcut
+- Notifications
+- Pending approvals
+- Quick create
+- Help
+- User profile
+- Company/branch selector
+
+The navigation must be configurable based on user roles and permissions.
+
+==================================================
+4. COMPANY PROFILE & ADMIN SETUP
+==================================================
+
+Build a complete company configuration module.
+
+Allow the owner/admin to create and maintain:
+
+COMPANY INFORMATION:
+
+- Company name
+- Legal business name
+- Company logo
+- Company registration information
+- PAN
+- GSTIN
+- CIN, where applicable
+- Business type
+- Industry
+- Registered address
+- Billing address
+- Shipping address
+- Branches
+- Warehouses
+- State
+- Country
+- PIN code
+- Phone
+- Email
+- Website
+- Financial year
+- Currency
+- GST registration type
+- Bank details
+- UPI details
+- Payment QR code
+- Authorized signatory
+
+Allow multiple companies and branches in the architecture if possible.
+
+COMPANY BRANDING:
+
+Allow the owner to customize:
+
+- Logo size
+- Logo position
+- Invoice layout
+- Company name placement
+- Header
+- Footer
+- Colors
+- Theme
+- Fonts
+- Invoice numbering
+- Document numbering
+- Terms and conditions
+- Signature
+- Payment details
+- QR code
+- Footer messages
+
+Create a live preview for:
+
+- GST invoices
+- Estimates
+- Quotations
+- Purchase orders
+- Delivery challans
+- Credit notes
+- Debit notes
+- Receipts
+
+The owner should be able to configure the billing format without editing code.
+
+==================================================
+5. USER, EMPLOYEE & ROLE MANAGEMENT
+==================================================
+
+Create a complete employee and user management module.
+
+Support roles such as:
+
+- Owner
+- Super Admin
+- Administrator
+- Manager
+- Purchase Manager
+- Purchase Executive
+- Inventory Manager
+- Warehouse Staff
+- Manufacturing Manager
+- Production Staff
+- Sales Manager
+- Sales Executive
+- Cashier
+- Accountant
+- Auditor
+
+Provide role-based permissions.
+
+Permissions must be configurable at:
+
+- Module level
+- Page level
+- View level
+- Create level
+- Edit level
+- Delete level
+- Approve level
+- Export level
+- Financial access level
+
+Employees must only see the information and actions they are authorized to access.
+
+Include:
+
+- Employee profiles
+- Contact details
+- Department
+- Designation
+- Reporting manager
+- Role
+- Login access
+- Account status
+- Activity history
+- Assigned branches
+- Assigned warehouses
+
+==================================================
+6. CENTRAL MASTER DATA MANAGEMENT
+==================================================
+
+Create a unified Master Data system.
+
+PRODUCT MASTER:
+
+- Product name
+- Product code
+- SKU
+- Barcode
+- QR code
+- Category
+- Subcategory
+- Brand
+- Description
+- Product image
+- Product type
+- Raw material
+- Semi-finished product
+- Finished product
+- Consumable
+- Packaging material
+- HSN code
+- GST rate
+- Purchase unit
+- Sales unit
+- Manufacturing unit
+- Unit conversion
+- Pack size
+- Batch tracking
+- Serial number tracking
+- Expiry tracking
+- MRP
+- Purchase price
+- Average purchase cost
+- Last purchase price
+- Wholesale price
+- Retail price
+- Selling price
+- Minimum selling price
+- Margin
+- Discount rules
+- Reorder level
+- Minimum stock
+- Maximum stock
+- Opening stock
+- Warehouse
+- Rack/bin
+- Preferred suppliers
+- Product status
+
+PRODUCT UNIT CONVERSION:
+
+Support conversions such as:
+
+- 1 Box = 100 Pieces
+- 1 Carton = 10 Boxes
+- 1 Kg = 1000 Grams
+- 1 Bundle = 20 Units
+
+The conversion system must be configurable for each product.
+
+All purchases, inventory movements, manufacturing consumption, and sales must use a consistent underlying stock quantity system.
+
+Never allow incorrect unit conversions to silently alter inventory.
+
+==================================================
+7. SUPPLIER / DISTRIBUTOR MANAGEMENT
+==================================================
+
+Create a complete supplier management module.
+
+SUPPLIER DETAILS:
+
+- Company name
+- Supplier code
+- Contact person
+- Phone
+- Alternate phone
+- Email
+- Website
+- Address
+- State
+- PIN code
+- GSTIN
+- PAN
+- Supplier type
+- Distributor
+- Manufacturer
+- Wholesaler
+- Retailer
+- Importer
+- Bank details
+- Payment terms
+- Credit days
+- Credit limit
+- Opening balance
+- Outstanding balance
+- Products supplied
+- Preferred supplier status
+- Supplier rating
+- Reliability score
+
+Maintain supplier-specific product information:
+
+- Product
+- HSN
+- GST
+- Last purchase rate
+- Previous purchase rates
+- Current quotation
+- Minimum order quantity
+- Delivery time
+- Discounts
+- Payment terms
+- Price history
+
+Create supplier comparison functionality.
+
+Compare suppliers based on:
+
+- Price
+- Product quality
+- GST information
+- Availability
+- Delivery time
+- Minimum order quantity
+- Credit terms
+- Reliability
+- Historical performance
+
+==================================================
+8. AI MARKET INTELLIGENCE & PROCUREMENT ASSISTANT
+==================================================
+
+Build an AI-powered procurement intelligence system.
+
+The AI must help identify:
+
+- Products available in the market
+- Manufacturers
+- Distributors
+- Suppliers
+- Dealers
+- Wholesalers
+- Competitors
+- Product price ranges
+- Market trends
+- Product alternatives
+- Supplier opportunities
+
+AI PROCUREMENT FEATURES:
+
+1. Product market research
+2. Supplier discovery
+3. Distributor discovery
+4. Manufacturer discovery
+5. Product price comparison
+6. Historical price analysis
+7. Market average price estimation
+8. Price trend analysis
+9. Supplier recommendations
+10. Supplier performance scoring
+11. Negotiation assistance
+12. Purchase quantity suggestions
+13. Reorder suggestions
+14. Procurement cost optimization
+15. Email enquiry generation
+16. WhatsApp message drafting
+17. RFQ generation
+18. Quotation comparison
+19. Purchase recommendation
+
+AI must compare available suppliers and recommend the best purchasing option.
+
+The recommendation should consider total landed cost, not merely the lowest price.
+
+Create an AI procurement screen containing:
+
+- Product search
+- Market price range
+- Estimated average price
+- Supplier list
+- Supplier contact information, where available
+- Supplier quotations
+- Price comparison
+- MOQ
+- Delivery estimates
+- GST/HSN information
+- Supplier rating
+- Price history
+- AI recommendation
+- Potential savings
+- Suggested purchase quantity
+- Draft enquiry email
+- Draft WhatsApp message
+- Create purchase order button
+
+IMPORTANT:
+
+AI must not invent supplier contact details, prices, GST information, product availability, or market data.
+
+Show source, date, confidence, and verification status whenever external information is used.
+
+If reliable market data is unavailable, clearly indicate that it is unavailable.
+
+==================================================
+9. PROCUREMENT & PURCHASE MANAGEMENT
+==================================================
+
+Create a complete purchase workflow.
+
+PURCHASE WORKFLOW:
+
+Purchase Request
+→ AI Procurement Research
+→ Supplier Comparison
+→ Request for Quotation
+→ Quotation Received
+→ Quotation Comparison
+→ Approval
+→ Purchase Order
+→ Supplier Confirmation
+→ Goods Received
+→ GRN
+→ Quantity Verification
+→ Quality Check
+→ Purchase Invoice
+→ Stock Update
+→ Purchase Ledger Update
+→ Payment
+→ Accounting Update
+
+PURCHASE MODULE FEATURES:
+
+- Purchase requisition
+- Purchase enquiry
+- RFQ
+- Supplier quotation
+- Supplier comparison
+- Purchase order
+- Purchase invoice
+- Purchase bill
+- Goods receipt note
+- GRN
+- Purchase return
+- Purchase cancellation
+- Purchase approval
+- Purchase payment
+- Advance payment
+- Partial payment
+- Credit purchase
+- Purchase expense
+- Freight
+- Loading/unloading charges
+- Additional landed cost
+- Purchase tax calculation
+
+PURCHASE ENTRY:
+
+- Supplier
+- Invoice number
+- Invoice date
+- PO number
+- Product
+- SKU
+- HSN
+- GST
+- Unit
+- Quantity
+- Conversion
+- Rate
+- Discount
+- Taxable amount
+- CGST
+- SGST
+- IGST
+- Cess, where applicable
+- Freight
+- Additional charges
+- Round-off
+- Total
+- Payment mode
+- Payment status
+- Due date
+
+Every purchase must be linked to:
+
+- Supplier
+- Product
+- Stock movement
+- Purchase ledger
+- Payment
+- GST
+- Accounting entry
+
+Prevent duplicate purchase invoices using configurable validation.
+
+==================================================
+10. GOODS RECEIPT & QUALITY CONTROL
+==================================================
+
+Create a Goods Receipt Note (GRN) system.
+
+When goods arrive:
+
+- Verify purchase order
+- Verify supplier
+- Verify product
+- Verify quantity
+- Verify unit
+- Verify conversion
+- Verify batch
+- Verify serial number where applicable
+- Verify expiry
+- Verify condition
+- Verify damaged quantity
+- Verify missing quantity
+- Verify excess quantity
+- Verify quality
+- Record warehouse
+- Record storage location
+
+Provide statuses:
+
+- Expected
+- Partially received
+- Received
+- Under inspection
+- Accepted
+- Rejected
+- Damaged
+- Quarantined
+
+Inventory must update based on approved receipt rules.
+
+==================================================
+11. INVENTORY MANAGEMENT
+==================================================
+
+Build an advanced, reliable inventory management system.
+
+INVENTORY TYPES:
+
+- Raw materials
+- Semi-finished goods
+- Work in progress
+- Finished goods
+- Consumables
+- Packaging materials
+- Spare parts
+- Damaged stock
+- Returned stock
+- Scrap
+- Reserved stock
+- Available stock
+- In-transit stock
+
+INVENTORY FEATURES:
+
+- Multi-warehouse
+- Multi-branch
+- Warehouse transfer
+- Stock transfer
+- Stock reservation
+- Stock adjustment
+- Stock reconciliation
+- Stock count
+- Cycle count
+- Opening stock
+- Closing stock
+- Stock valuation
+- Batch tracking
+- Serial tracking
+- Expiry tracking
+- Barcode scanning
+- QR scanning
+- Rack/bin management
+- Minimum stock
+- Maximum stock
+- Reorder levels
+- Dead stock detection
+- Slow-moving stock
+- Fast-moving stock
+- Stock ageing
+- Stock alerts
+- Stock history
+- Product movement history
+
+STOCK LEDGER:
+
+Every product must have a complete stock ledger.
+
+Each entry must contain:
+
+- Transaction ID
+- Product
+- SKU
+- Warehouse
+- Batch
+- Source document
+- Transaction type
+- Quantity in
+- Quantity out
+- Balance
+- Unit
+- Conversion
+- Cost
+- User
+- Timestamp
+
+Stock must never be changed without a traceable transaction.
+
+Use a reliable stock movement architecture.
+
+All inventory changes must be linked to a source transaction.
+
+Avoid direct stock quantity edits wherever possible.
+
+Use approved stock adjustments and stock reconciliation procedures.
+
+==================================================
+12. INVENTORY PRICE & MARGIN PROTECTION
+==================================================
+
+Create an intelligent pricing control system.
+
+Track:
+
+- Last purchase price
+- Historical purchase prices
+- Average purchase price
+- Weighted average cost
+- FIFO valuation, where configured
+- Manufacturing cost
+- Landed cost
+- Freight
+- Packaging
+- Labour
+- Overhead
+- Current selling price
+- MRP
+- Retail price
+- Wholesale price
+- Margin
+- Discount
+
+Create configurable rules for:
+
+- Minimum selling price
+- Minimum margin
+- Maximum discount
+- Sales approval threshold
+- Customer-specific price
+- Supplier-specific price
+- Wholesale price
+- Retail price
+- Promotional price
+
+If a product is sold below its configured cost/margin threshold:
+
+- Block the transaction, or
+- Require authorized approval
+
+Never silently permit an unauthorized loss-making sale.
+
+Maintain complete price-change history.
+
+==================================================
+13. MANUFACTURING & PRODUCTION MANAGEMENT
+==================================================
+
+Create a complete manufacturing module.
+
+MANUFACTURING FEATURES:
+
+- Manufacturing planning
+- Production orders
+- BOM
+- Raw material requirements
+- Material availability
+- Material reservation
+- Material issue
+- Production tracking
+- Work in progress
+- Labour tracking
+- Machine costs
+- Overhead
+- Production wastage
+- Scrap
+- Yield
+- Quality inspection
+- Production completion
+- Finished goods receipt
+- Manufacturing cost
+- Production history
+
+MANUFACTURING WORKFLOW:
+
+Finished Product Selection
+→ BOM
+→ Production Planning
+→ Raw Material Availability Check
+→ Material Reservation
+→ Material Issue
+→ Manufacturing
+→ WIP
+→ Quality Check
+→ Yield & Wastage Recording
+→ Production Completion
+→ Finished Goods Receipt
+→ Cost Calculation
+→ Inventory Update
+
+BILL OF MATERIALS:
+
+Allow configuration of:
+
+- Finished product
+- Raw material
+- Material quantity
+- Unit
+- Unit conversion
+- Expected wastage
+- Labour
+- Machine cost
+- Overhead
+- Packaging
+- Production time
+- Quality requirements
+
+When production starts, raw material stock must be reduced only according to an approved material issue transaction.
+
+When production is completed, finished goods must be added to inventory only through an approved production receipt.
+
+==================================================
+14. RAW MATERIAL TO FINISHED PRODUCT TRANSFORMATION
+==================================================
+
+This is one of the most important features of the ERP.
+
+The system must support products purchased as raw materials and transformed into different finished products.
+
+For example:
+
+RAW MATERIAL PURCHASE:
+
+Raw Material A
+- Purchased quantity
+- Purchase unit
+- Purchase HSN
+- Applicable GST
+- Supplier
+- Purchase rate
+- Purchase invoice
+- Batch
+- Raw material inventory
+
+MANUFACTURING:
+
+- Raw material issued
+- Quantity consumed
+- Quantity remaining
+- Product conversion
+- Manufacturing BOM
+- Wastage
+- Labour
+- Overhead
+- Manufacturing cost
+
+FINISHED PRODUCT:
+
+- Finished product name
+- New SKU
+- New barcode
+- New product classification
+- Applicable HSN
+- Applicable GST rate
+- Sales unit
+- MRP
+- Selling price
+- Margin
+- Batch
+- Manufacturing date
+- Finished stock quantity
+
+The system must support different HSN and GST classifications for raw materials and finished products.
+
+The raw material HSN and GST must not automatically be copied to the finished product.
+
+Tax classifications must be configurable and separately verified.
+
+Maintain a transformation history.
+
+The system must be able to identify:
+
+- Which raw materials were used
+- Which purchase batches were used
+- Which supplier supplied the raw materials
+- How much material was consumed
+- How much wastage occurred
+- Which finished products were produced
+- What the final cost was
+- What HSN/GST classification applies to the finished goods
+- Where the finished goods were stored
+- Which finished goods were sold
+
+==================================================
+15. SALES MANAGEMENT
+==================================================
+
+Create a complete sales module.
+
+SALES WORKFLOW:
+
+Customer Inquiry
+→ AI Product Assistance
+→ Product Selection
+→ Quotation
+→ Price & Margin Validation
+→ Customer Approval
+→ Sales Order
+→ Stock Availability Check
+→ Stock Reservation
+→ Delivery
+→ Sales Invoice
+→ GST Calculation
+→ Payment
+→ Sales Ledger
+→ Customer Outstanding
+→ Reports
+
+SALES FEATURES:
+
+- Customer enquiry
+- Quotation
+- Estimate
+- Proforma invoice
+- Sales order
+- Retail sales
+- Wholesale sales
+- B2B sales
+- B2C sales
+- Counter billing
+- Tax invoice
+- Delivery challan
+- Sales return
+- Sales cancellation
+- Sales discount
+- Customer price list
+- Product price list
+- Salesman assignment
+- Sales commission, if configured
+
+==================================================
+16. CUSTOMER MANAGEMENT
+==================================================
+
+Create a comprehensive customer master.
+
+CUSTOMER DETAILS:
+
+- Customer name
+- Customer code
+- Customer type
+- Individual
+- Business
+- Retail
+- Wholesale
+- Contact person
+- Phone
+- Email
+- Address
+- Shipping address
+- Billing address
+- GSTIN
+- PAN
+- State
+- PIN code
+- Credit limit
+- Credit days
+- Opening balance
+- Outstanding
+- Customer pricing
+- Sales history
+- Payment history
+- Return history
+- Customer notes
+- Customer documents
+
+CUSTOMER MANAGEMENT FEATURES:
+
+- Customer ledger
+- Outstanding
+- Ageing
+- Credit limit alerts
+- Payment reminders
+- Sales history
+- Customer profitability
+- Customer-specific pricing
+- Customer statement
+- Credit approval
+
+==================================================
+17. BILLING & GST INVOICE SYSTEM
+==================================================
+
+Create a professional, highly configurable billing engine.
+
+BILLING TYPES:
+
+- Tax invoice
+- Retail invoice
+- Wholesale invoice
+- B2B invoice
+- B2C invoice
+- Estimate
+- Quotation
+- Proforma invoice
+- Delivery challan
+- Receipt
+- Credit note
+- Debit note
+
+GST BILLING:
+
+- GSTIN validation where available
+- HSN/SAC
+- Taxable value
+- CGST
+- SGST
+- IGST
+- Cess, where applicable
+- Tax rate
+- Place of supply
+- State
+- Interstate/intrastate tax logic
+- Tax-inclusive pricing
+- Tax-exclusive pricing
+- Discount
+- Round-off
+- Freight
+- Additional charges
+
+The GST calculation engine must be configurable, auditable, and based on verified applicable tax rules.
+
+Never hardcode tax rates throughout the application.
+
+Maintain centralized tax configuration with effective dates and verification status.
+
+BILL DESIGN:
+
+Allow professional invoice templates.
+
+Include:
+
+- Company logo
+- Company name
+- Company address
+- GSTIN
+- Invoice number
+- Invoice date
+- Customer details
+- Customer GSTIN
+- Billing address
+- Shipping address
+- Product table
+- HSN
+- Quantity
+- Unit
+- Rate
+- Discount
+- Taxable value
+- GST
+- Total
+- Amount in words
+- Payment mode
+- Payment details
+- QR code, if configured
+- Authorized signature
+- Terms and conditions
+
+Allow:
+
+- PDF generation
+- Print
+- Download
+- Email
+- Share
+- WhatsApp sharing, where supported
+- Invoice template customization
+
+Invoice numbering must be configurable by company, branch, financial year, and document type.
+
+Posted invoices must not be silently edited.
+
+Use legally appropriate correction mechanisms.
+
+==================================================
+18. PURCHASE LEDGER
+==================================================
+
+Create a separate supplier purchase ledger.
+
+Each supplier must have:
+
+- Opening balance
+- Purchase invoices
+- Purchase returns
+- Debit notes
+- Credit notes where applicable
+- Advances
+- Payments
+- Partial payments
+- Outstanding balance
+- Due dates
+- Ageing
+- Credit days
+- Payment history
+
+Provide:
+
+- Supplier ledger
+- Supplier statement
+- Outstanding payable
+- Due payments
+- Ageing report
+- Purchase history
+- Supplier-wise product purchases
+- Supplier-wise price history
+
+==================================================
+19. SALES LEDGER
+==================================================
+
+Create a separate customer sales ledger.
+
+Each customer must have:
+
+- Opening balance
+- Sales invoices
+- Credit bills
+- Payments
+- Advances
+- Sales returns
+- Credit notes
+- Debit notes
+- Adjustments
+- Outstanding balance
+- Due dates
+- Ageing
+
+Provide:
+
+- Customer ledger
+- Customer statement
+- Outstanding receivable
+- Overdue receivable
+- Ageing report
+- Payment history
+- Customer sales history
+
+==================================================
+20. PAYMENT MANAGEMENT
+==================================================
+
+Create a complete payment management system.
+
+PAYMENT METHODS:
+
+- Cash
+- UPI
+- GPay
+- PhonePe
+- QR payment
+- NEFT
+- RTGS
+- IMPS
+- Bank transfer
+- Cheque
+- Debit card
+- Credit card
+- Cash deposit
+- Advance
+- Credit
+- Partial payment
+- Split payment
+
+Each payment must record:
+
+- Transaction ID
+- Date
+- Amount
+- Payment mode
+- Account
+- Bank
+- UPI reference
+- Transaction reference
+- Cheque number
+- Invoice
+- Supplier/customer
+- Payment direction
+- Notes
+- User
+- Status
+
+PURCHASE PAYMENT:
+
+Supplier
+→ Purchase Invoice
+→ Payment
+→ Payment Mode
+→ Cash/Bank Account
+→ Supplier Ledger
+→ Accounting
+
+SALES PAYMENT:
+
+Customer
+→ Sales Invoice
+→ Receipt
+→ Payment Mode
+→ Cash/Bank Account
+→ Customer Ledger
+→ Accounting
+
+Support:
+
+- Advance payments
+- Partial payments
+- Multiple payment methods
+- Split payments
+- Payment allocation
+- Refunds
+- Unallocated receipts
+- Unallocated payments
+- Payment reversal
+- Payment reconciliation
+
+Example:
+
+Invoice amount: ₹50,000
+
+- Cash: ₹10,000
+- UPI: ₹15,000
+- Bank transfer: ₹20,000
+- Credit outstanding: ₹5,000
+
+The system must correctly update all related ledgers and balances.
+
+==================================================
+21. PURCHASE RETURN, SALES RETURN, CREDIT NOTE & DEBIT NOTE
+==================================================
+
+Create complete return and adjustment workflows.
+
+PURCHASE RETURN:
+
+- Original supplier
+- Original invoice
+- Product
+- Batch
+- Quantity
+- Unit
+- Return reason
+- Return value
+- GST adjustment
+- Debit note
+- Stock adjustment
+- Supplier ledger adjustment
+
+SALES RETURN:
+
+- Original customer
+- Original invoice
+- Product
+- Batch
+- Quantity
+- Unit
+- Return reason
+- Return value
+- GST adjustment
+- Credit note
+- Refund/credit
+- Stock condition
+- Inventory adjustment
+
+Returned stock must be classified as:
+
+- Good stock
+- Damaged stock
+- Quarantined stock
+- Scrap
+
+Never automatically return damaged goods into sellable inventory.
+
+Prevent duplicate returns and quantities exceeding the original transaction.
+
+==================================================
+22. ACCOUNTING & FINANCE
+==================================================
+
+Build an integrated accounting module.
+
+FEATURES:
+
+- Chart of accounts
+- General ledger
+- Purchase ledger
+- Sales ledger
+- Accounts payable
+- Accounts receivable
+- Cash book
+- Bank book
+- Journal
+- Receipt vouchers
+- Payment vouchers
+- Contra vouchers
+- Expense management
+- Income management
+- Tax accounts
+- Bank reconciliation
+- Financial year management
+
+FINANCIAL REPORTS:
+
+- Trial balance
+- Profit and loss
+- Balance sheet
+- Cash flow
+- Account ledger
+- Day book
+- Cash book
+- Bank book
+- Receivables
+- Payables
+- Outstanding
+- Ageing
+- Expense report
+- Income report
+- GST reports
+
+Every operational transaction must generate appropriate accounting entries according to configurable accounting rules.
+
+Avoid duplicate posting.
+
+Provide transaction traceability from financial reports back to the original document.
+
+==================================================
+23. GST & TAX MANAGEMENT
+==================================================
+
+Create a dedicated GST module.
+
+FEATURES:
+
+- GST configuration
+- GST rates
+- HSN master
+- SAC master
+- CGST
+- SGST
+- IGST
+- Cess
+- Input tax
+- Output tax
+- Taxable purchases
+- Taxable sales
+- GST adjustments
+- Credit note tax adjustments
+- Debit note tax adjustments
+- Purchase return tax adjustments
+- Sales return tax adjustments
+
+REPORTS:
+
+- GST summary
+- Purchase tax summary
+- Sales tax summary
+- Taxable sales
+- Taxable purchases
+- Input tax
+- Output tax
+- HSN summary
+- Tax liability
+- Tax adjustments
+- Tax period reports
+
+Make the system ready for applicable GST reporting and future integration with authorized GST services.
+
+Do not falsely claim that GST filings, e-invoicing, or government integrations are active unless the integration is actually implemented and verified.
+
+==================================================
+24. DASHBOARD & BUSINESS ANALYTICS
+==================================================
+
+Build an owner dashboard that shows real business data.
+
+DASHBOARD:
+
+- Today's sales
+- Monthly sales
+- Total purchases
+- Total revenue
+- Gross profit
+- Net profit
+- Expenses
+- Inventory value
+- Raw material value
+- Finished goods value
+- Cash balance
+- Bank balance
+- Receivables
+- Payables
+- GST summary
+- Pending purchase orders
+- Pending payments
+- Pending approvals
+- Manufacturing status
+- Production output
+- Low stock
+- Out of stock
+- Stock mismatch
+- Dead stock
+- Fast-moving products
+- Slow-moving products
+- Best-selling products
+- Top suppliers
+- Top customers
+
+Create interactive charts:
+
+- Sales trend
+- Purchase trend
+- Profit trend
+- Stock trend
+- Product performance
+- Customer performance
+- Supplier performance
+- Payment trends
+- Manufacturing performance
+
+All dashboard data must come from actual application records.
+
+==================================================
+25. AI BUSINESS ASSISTANT
+==================================================
+
+Build a central AI assistant available throughout the ERP.
+
+The AI should understand the context of the current module.
+
+Examples:
+
+PURCHASE:
+
+"Find the best supplier for this product."
+
+"Compare the last five purchase prices."
+
+"Prepare an enquiry email."
+
+"Suggest the quantity I should purchase."
+
+INVENTORY:
+
+"Which products are running low?"
+
+"Where is this product stored?"
+
+"Show me the stock movement of this product."
+
+"Why is my inventory showing a mismatch?"
+
+MANUFACTURING:
+
+"Which raw materials are required for this production order?"
+
+"How much finished product can I manufacture with my available stock?"
+
+"Show the wastage percentage."
+
+SALES:
+
+"Suggest a selling price with a 20% margin."
+
+"Show my most profitable products."
+
+"Can I sell this quantity?"
+
+FINANCE:
+
+"Show overdue payments."
+
+"Which suppliers should I pay this week?"
+
+"How much money is pending from customers?"
+
+BUSINESS:
+
+"Summarize today's business."
+
+"Show products with falling margins."
+
+"Find unusual transactions."
+
+"Predict stock shortages."
+
+AI must use actual ERP data where permitted.
+
+AI must respect user permissions.
+
+AI must not directly execute sensitive transactions without confirmation and authorization.
+
+AI actions must be logged.
+
+==================================================
+26. VOICE, HANDWRITING & DOCUMENT AI
+==================================================
+
+Make the ERP accessible to people who are not comfortable using computers.
+
+VOICE INPUT:
+
+Allow users to speak naturally.
+
+Examples:
+
+"Create a purchase entry for 20 boxes of this product."
+
+"Add 10 kilograms of raw material."
+
+"Create an invoice for this customer."
+
+"Show my stock."
+
+The AI should:
+
+1. Understand speech
+2. Convert speech into structured fields
+3. Display the extracted information
+4. Allow correction
+5. Validate the information
+6. Ask for confirmation
+7. Save only after confirmation
+
+HANDWRITING:
+
+Where supported, allow handwriting input using:
+
+- Touch screen
+- Tablet
+- Stylus
+- Drawing pad
+
+Convert handwriting into usable structured text.
+
+DOCUMENT AI:
+
+Allow uploading or scanning:
+
+- Supplier invoices
+- Purchase bills
+- Quotations
+- Receipts
+- Product documents
+- Customer documents
+
+Use OCR to extract relevant information.
+
+The AI must show extracted fields for review before creating a financial or inventory transaction.
+
+==================================================
+27. CHECKPOINT & VERIFICATION ENGINE
+==================================================
+
+Build a centralized transaction validation engine.
+
+Every important transaction must pass a series of validation checkpoints.
+
+PURCHASE CHECKPOINTS:
+
+- Supplier exists
+- Supplier details verified
+- GSTIN validated where possible
+- Product exists
+- HSN verified
+- GST verified
+- Quantity valid
+- Unit valid
+- Conversion valid
+- Rate valid
+- Discount valid
+- Tax valid
+- Duplicate invoice check
+- Purchase order validation
+- GRN validation
+- Payment validation
+
+INVENTORY CHECKPOINTS:
+
+- Stock availability
+- Warehouse
+- Product
+- Batch
+- Serial number
+- Unit conversion
+- Stock movement
+- Reserved stock
+- Negative stock
+- Stock adjustment
+- Transfer verification
+
+MANUFACTURING CHECKPOINTS:
+
+- BOM exists
+- BOM version valid
+- Raw material availability
+- Material reservation
+- Material issue
+- Quantity consumption
+- Unit conversion
+- Wastage
+- Production output
+- QC
+- Finished goods classification
+- HSN/GST configuration
+- Cost calculation
+
+SALES CHECKPOINTS:
+
+- Customer valid
+- Customer credit limit
+- Product valid
+- Stock available
+- Price valid
+- Margin valid
+- Discount valid
+- GST valid
+- Invoice total valid
+- Duplicate invoice check
+- Payment validation
+
+FINANCE CHECKPOINTS:
+
+- Payment mode
+- Account
+- Reference
+- Amount
+- Invoice allocation
+- Outstanding balance
+- Duplicate payment
+- Ledger validation
+- Cash balance
+- Bank balance
+
+Every checkpoint must provide:
+
+- Passed
+- Warning
+- Failed
+- Requires approval
+
+Do not hide validation failures.
+
+==================================================
+28. AUDIT TRAIL & DATA INTEGRITY
+==================================================
+
+Build a comprehensive audit trail.
+
+Record:
+
+- Transaction ID
+- Document ID
+- User
+- Role
+- Date
+- Timestamp
+- Action
+- Module
+- Old value
+- New value
+- Reason
+- Approval
+- Source
+- Related transaction
+
+Track:
+
+- Create
+- Edit
+- Delete, where permitted
+- Approve
+- Reject
+- Cancel
+- Reverse
+- Export
+- Login
+- Failed login
+- Stock adjustment
+- Price change
+- GST change
+- Permission change
+- Payment change
+
+Posted financial and stock transactions must not be silently edited or deleted.
+
+Use:
+
+- Reversal transactions
+- Adjustment entries
+- Credit notes
+- Debit notes
+- Approval workflows
+
+Maintain immutable or tamper-resistant audit history as far as the selected architecture permits.
+
+==================================================
+29. SECURITY & DATA LEAK PREVENTION
+==================================================
+
+Security is a major requirement.
+
+Implement:
+
+- Secure authentication
+- Role-based access control
+- Permission checks on backend
+- Session management
+- MFA support where feasible
+- Password hashing
+- Encryption in transit
+- Secure secrets management
+- Database security
+- API security
+- Input validation
+- Rate limiting
+- Protection against common web attacks
+- CSRF protection
+- XSS prevention
+- SQL injection protection
+- Secure file uploads
+- Audit logs
+- Access logging
+- Export restrictions
+- Backup system
+- Restore procedures
+- Disaster recovery
+- Data isolation
+- Employee access revocation
+
+Sensitive company data must not be exposed to unauthorized users.
+
+Do not rely only on frontend restrictions.
+
+Every security restriction must be enforced on the server/backend.
+
+==================================================
+30. APPROVAL & WORKFLOW ENGINE
+==================================================
+
+Create configurable approval workflows.
+
+Examples:
+
+- Purchase above configured amount requires manager approval
+- Supplier creation requires verification
+- Stock adjustment requires approval
+- Below-margin sales require approval
+- Excess discount requires approval
+- Credit limit override requires approval
+- Payment above configured amount requires approval
+- Manufacturing completion requires quality approval
+- Financial transaction cancellation requires approval
+
+Allow administrators to configure:
+
+- Approval rules
+- Approval amounts
+- Approver roles
+- Sequential approval
+- Multiple approval levels
+- Approval history
+- Rejection reasons
+- Notifications
+
+==================================================
+31. REPORTS & EXPORTS
+==================================================
+
+Create a professional reporting module.
+
+REPORTS:
+
+PURCHASE:
+
+- Purchase register
+- Supplier-wise purchases
+- Product-wise purchases
+- Purchase price history
+- Purchase returns
+- Supplier comparison
+
+INVENTORY:
+
+- Stock summary
+- Stock ledger
+- Stock valuation
+- Warehouse stock
+- Stock ageing
+- Batch stock
+- Expiry report
+- Low stock
+- Dead stock
+- Stock reconciliation
+- Stock movement
+
+MANUFACTURING:
+
+- Production orders
+- BOM consumption
+- Raw material consumption
+- Finished goods production
+- Wastage
+- Yield
+- WIP
+- Manufacturing cost
+
+SALES:
+
+- Sales register
+- Customer-wise sales
+- Product-wise sales
+- Sales returns
+- Profit margin
+- Salesman performance
+
+FINANCE:
+
+- Receivables
+- Payables
+- Outstanding
+- Ageing
+- Cash
+- Bank
+- Expenses
+- Profit and loss
+- Balance sheet
+- Trial balance
+
+GST:
+
+- GST summary
+- HSN summary
+- Taxable purchases
+- Taxable sales
+- Input tax
+- Output tax
+
+Provide:
+
+- Date filters
+- Branch filters
+- Warehouse filters
+- Product filters
+- Supplier filters
+- Customer filters
+- Export to Excel
+- Export to CSV
+- PDF reports
+- Print
+
+==================================================
+32. DOCUMENT & FILE MANAGEMENT
+==================================================
+
+Create a central document management system.
+
+Allow attachments for:
+
+- Supplier invoices
+- Purchase orders
+- GRNs
+- Product documents
+- Manufacturing documents
+- Quality certificates
+- Customer documents
+- Sales invoices
+- Payment proofs
+- Bank documents
+- Company documents
+
+Documents must be linked to their relevant ERP records.
+
+Implement secure file storage and access permissions.
+
+==================================================
+33. NOTIFICATIONS & ALERTS
+==================================================
+
+Create a centralized notification system.
+
+Alert types:
+
+- Low stock
+- Out of stock
+- Reorder required
+- Purchase order overdue
+- Supplier delivery overdue
+- Customer payment overdue
+- Supplier payment due
+- Credit limit exceeded
+- Negative stock attempt
+- Inventory mismatch
+- Batch expiry
+- Manufacturing delay
+- Quality failure
+- Below-margin sale
+- Excess discount
+- Pending approval
+- Suspicious activity
+- Duplicate invoice
+- Unusual transaction
+
+Provide:
+
+- In-app notifications
+- Notification history
+- Read/unread
+- Priority
+- Action shortcuts
+- Email notifications where configured
+
+==================================================
+34. MULTI-BRANCH & MULTI-WAREHOUSE ARCHITECTURE
+==================================================
+
+Prepare the architecture for:
+
+- Multiple branches
+- Multiple warehouses
+- Multiple storage locations
+- Inter-branch transfer
+- Warehouse transfer
+- Branch-specific pricing
+- Branch-specific stock
+- Branch-specific users
+- Branch-specific documents
+- Consolidated reporting
+
+Maintain centralized company visibility with permission controls.
+
+==================================================
+35. DATABASE ARCHITECTURE
+==================================================
+
+Design a normalized, reliable, scalable database.
+
+Create appropriate tables/models for:
+
+- Companies
+- Company settings
+- Branches
+- Warehouses
+- Users
+- Roles
+- Permissions
+- Employees
+- Customers
+- Suppliers
+- Products
+- Product categories
+- Product units
+- Unit conversions
+- HSN
+- GST
+- Price lists
+- Supplier products
+- Purchase requests
+- RFQs
+- Quotations
+- Purchase orders
+- GRNs
+- Purchase invoices
+- Purchase returns
+- Inventory balances
+- Inventory movements
+- Stock adjustments
+- Stock transfers
+- Batches
+- Serial numbers
+- BOMs
+- Manufacturing orders
+- Material issues
+- WIP
+- Production receipts
+- Quality inspections
+- Sales quotations
+- Sales orders
+- Sales invoices
+- Sales returns
+- Credit notes
+- Debit notes
+- Payments
+- Payment allocations
+- Accounts
+- Journal entries
+- Ledger entries
+- Expenses
+- GST records
+- Documents
+- Notifications
+- Approvals
+- Audit logs
+- AI activity logs
+
+Use:
+
+- Proper primary keys
+- Foreign keys
+- Unique constraints
+- Indexes
+- Transactions
+- Validation
+- Referential integrity
+- Appropriate decimal precision for monetary values
+- Timezone-aware timestamps
+- Soft deletion only where appropriate
+- Immutable transaction history where required
+
+Do not store money as floating-point values.
+
+Use proper decimal data types.
+
+==================================================
+36. TECHNICAL ARCHITECTURE
+==================================================
+
+Before coding:
+
+1. Inspect the existing repository.
+2. Understand the current folder structure.
+3. Identify the existing framework.
+4. Identify existing functionality.
+5. Identify the database.
+6. Identify dependencies.
+7. Identify current errors.
+8. Do not unnecessarily replace an existing working architecture.
+
+If the project is empty, choose a modern, maintainable, production-oriented architecture.
+
+Use a clean separation between:
+
+- Frontend
+- Backend
+- API
+- Database
+- Business logic
+- Authentication
+- AI services
+- Document processing
+- Background tasks
+- Reporting
+- Notifications
+
+Use a modular architecture.
+
+Do not place all business logic in one giant file.
+
+Use proper:
+
+- API validation
+- Service layers
+- Database models
+- Repositories, where useful
+- DTO/schema validation
+- Error handling
+- Logging
+- Configuration
+- Environment variables
+- Migration system
+- Testing
+
+Select a stable technology stack based on the repository and explain the choice briefly.
+
+Do not change the existing stack unnecessarily.
+
+==================================================
+37. DATA FLOW REQUIREMENT
+==================================================
+
+Implement a central transaction-driven architecture.
+
+PURCHASE:
+
+Supplier
+→ Purchase Order
+→ GRN
+→ Purchase Invoice
+→ Stock Movement
+→ Inventory Balance
+→ Purchase Ledger
+→ Accounts Payable
+→ Payment
+→ Cash/Bank
+→ Accounting
+→ Reports
+
+MANUFACTURING:
+
+Raw Material Inventory
+→ Material Reservation
+→ Material Issue
+→ WIP
+→ Production
+→ Quality Check
+→ Finished Goods Receipt
+→ Finished Goods Inventory
+→ Manufacturing Cost
+→ Accounting
+
+SALES:
+
+Customer
+→ Quotation
+→ Sales Order
+→ Stock Reservation
+→ Delivery
+→ Sales Invoice
+→ GST
+→ Inventory Reduction
+→ Customer Ledger
+→ Payment
+→ Cash/Bank
+→ Accounting
+→ Reports
+
+RETURN:
+
+Original Invoice
+→ Return Request
+→ Validation
+→ Quality Check
+→ Stock Classification
+→ Inventory Movement
+→ Credit/Debit Note
+→ Ledger Adjustment
+→ GST Adjustment
+→ Refund/Settlement
+→ Accounting
+
+Every flow must be connected.
+
+==================================================
+38. REFERENCE SOFTWARE
+==================================================
+
+Use the functional concepts and breadth of established ERP software as research and design inspiration.
+
+Reference:
+
+- Tally ERP / TallyPrime
+- Marg ERP
+- Zoho business applications
+- Other established inventory, accounting, manufacturing, procurement, and billing software
+
+Study the functional breadth and workflow patterns of these systems.
+
+Focus especially on the capabilities users expect from Tally and Marg in:
+
+- Billing
+- Accounting
+- Inventory
+- Purchase
+- Sales
+- GST
+- Ledgers
+- Returns
+- Reports
+- Retail
+- Distribution
+- Manufacturing
+
+Do not copy their proprietary code, branding, or copyrighted interface designs.
+
+Create a superior unified experience with simpler usability, modern design, integrated AI, manufacturing traceability, and intelligent checkpoints.
+
+==================================================
+39. IMPLEMENTATION RULES
+==================================================
+
+You must actually build the software.
+
+Follow these rules:
+
+- Inspect the repository first.
+- Preserve existing working functionality.
+- Create a clear development plan.
+- Build the application in modules.
+- Implement database models.
+- Implement migrations.
+- Implement backend logic.
+- Implement APIs.
+- Implement frontend.
+- Connect all frontend pages to backend.
+- Implement authentication.
+- Implement permissions.
+- Implement validations.
+- Implement error handling.
+- Implement loading states.
+- Implement empty states.
+- Implement responsive design.
+- Implement real CRUD functionality.
+- Implement connected transactions.
+- Implement actual database persistence.
+- Implement reports.
+- Implement tests.
+- Fix errors.
+
+Do not stop after creating the plan.
+
+Do not stop after creating the UI.
+
+Do not stop after creating the database.
+
+Continue implementing the application.
+
+If the complete ERP is too large to finish in one execution, build it in clearly defined phases, but maintain a working, connected application after each phase.
+
+Never pretend an unfinished module is complete.
+
+==================================================
+40. DEVELOPMENT PHASES
+==================================================
+
+PHASE 1 — FOUNDATION
+
+- Project setup
+- Architecture
+- Database
+- Authentication
+- Company setup
+- Admin
+- Roles
+- Permissions
+- UI design system
+- Navigation
+- Dashboard
+
+PHASE 2 — MASTER DATA
+
+- Product master
+- HSN/GST
+- Categories
+- Units
+- Unit conversions
+- Suppliers
+- Customers
+- Warehouses
+- Branches
+
+PHASE 3 — PROCUREMENT
+
+- Purchase requests
+- RFQ
+- Supplier quotations
+- Supplier comparison
+- Purchase orders
+- GRN
+- Purchase invoices
+- Purchase ledger
+
+PHASE 4 — INVENTORY
+
+- Inventory ledger
+- Stock movements
+- Stock transfers
+- Stock adjustment
+- Stock count
+- Reconciliation
+- Batch
+- Serial
+- Barcode
+- Stock valuation
+
+PHASE 5 — SALES & BILLING
+
+- Sales quotations
+- Sales orders
+- Retail billing
+- Wholesale billing
+- GST invoices
+- Receipts
+- Sales ledger
+- Customer outstanding
+
+PHASE 6 — MANUFACTURING
+
+- BOM
+- Manufacturing orders
+- Raw material issue
+- WIP
+- Production
+- QC
+- Wastage
+- Finished goods
+- Costing
+
+PHASE 7 — ACCOUNTING
+
+- Chart of accounts
+- General ledger
+- Journal
+- Cash
+- Bank
+- Receivables
+- Payables
+- Financial statements
+- GST reports
+
+PHASE 8 — AI
+
+- AI assistant
+- Market intelligence
+- Supplier discovery
+- Procurement intelligence
+- Voice
+- Handwriting
+- OCR
+- Forecasting
+- AI analytics
+
+PHASE 9 — SECURITY & AUTOMATION
+
+- Approval engine
+- Audit trail
+- Alerts
+- Notifications
+- Data protection
+- Backup
+- Recovery
+- Reconciliation
+
+PHASE 10 — TESTING & DEPLOYMENT
+
+- Functional testing
+- Integration testing
+- Permission testing
+- Financial calculation testing
+- Inventory testing
+- GST testing
+- Security testing
+- Responsive testing
+- Performance testing
+- Production deployment preparation
+
+==================================================
+41. TESTING REQUIREMENTS
+==================================================
+
+Create tests for critical workflows.
+
+PURCHASE TEST:
+
+Purchase 100 units
+→ Verify supplier
+→ Verify GST
+→ Verify purchase invoice
+→ Verify stock increases by 100
+→ Verify supplier ledger
+→ Verify payable
+→ Verify payment
+→ Verify accounting
+
+MANUFACTURING TEST:
+
+Purchase raw material
+→ Receive raw material
+→ Create BOM
+→ Issue raw material
+→ Manufacture finished goods
+→ Record wastage
+→ Complete production
+→ Verify raw material reduction
+→ Verify finished goods increase
+→ Verify manufacturing cost
+
+SALES TEST:
+
+Create customer
+→ Create sales invoice
+→ Verify stock reduction
+→ Verify GST
+→ Verify customer ledger
+→ Verify payment
+→ Verify cash/bank
+→ Verify accounting
+
+RETURN TEST:
+
+Create sales invoice
+→ Return eligible quantity
+→ Verify original invoice
+→ Verify stock condition
+→ Verify inventory
+→ Verify credit note
+→ Verify customer ledger
+→ Verify GST adjustment
+
+PAYMENT TEST:
+
+Create invoice
+→ Split payment
+→ Cash
+→ UPI
+→ Bank
+→ Credit outstanding
+
+Verify every balance.
+
+Test:
+
+- Duplicate invoices
+- Duplicate payments
+- Invalid GST
+- Invalid HSN
+- Invalid conversions
+- Insufficient stock
+- Negative stock
+- Unauthorized price overrides
+- Unauthorized stock adjustments
+- Unauthorized approvals
+- Invalid returns
+- Wrong batch
+- Expired stock
+- Data isolation
+
+==================================================
+42. FINAL ACCEPTANCE CRITERIA
+==================================================
+
+The application is not complete until:
+
+1. The application runs successfully.
+2. The database is connected.
+3. Authentication works.
+4. Company setup works.
+5. User permissions work.
+6. Products can be created and managed.
+7. Suppliers can be created and managed.
+8. Customers can be created and managed.
+9. Purchase transactions work.
+10. GRN works.
+11. Inventory updates correctly.
+12. Stock ledger is traceable.
+13. Manufacturing works.
+14. Raw materials convert into finished goods correctly.
+15. HSN/GST classifications are independently maintained.
+16. Sales work.
+17. Billing works.
+18. GST calculation works according to configured and verified rules.
+19. Purchase ledger works.
+20. Sales ledger works.
+21. Payments work.
+22. Split payments work.
+23. Outstanding balances work.
+24. Purchase returns work.
+25. Sales returns work.
+26. Credit notes work.
+27. Debit notes work.
+28. Reports are connected to real data.
+29. AI functionality is connected to real data where configured.
+30. Checkpoints work.
+31. Audit trail works.
+32. Security permissions are enforced in the backend.
+33. The interface is responsive.
+34. No major navigation element is broken.
+35. No primary action is a dead button.
+36. Critical workflows have automated tests.
+37. No fake success messages.
+38. No fake AI results presented as real intelligence.
+39. No disconnected UI modules.
+40. The application can be started using documented commands.
+
+==================================================
+43. YOUR FIRST TASK
+==================================================
+
+Start by inspecting the entire existing project repository.
+
+Do not assume the project is empty.
+
+Identify:
+
+- Current structure
+- Existing framework
+- Frontend
+- Backend
+- Database
+- Dependencies
+- Existing modules
+- Existing functionality
+- Errors
+- Missing features
+
+Then provide a concise architecture assessment and implementation plan.
+
+After the assessment, immediately begin implementing the application.
+
+Prioritize a professional, clean, functional foundation and then connect the modules progressively.
+
+Do not waste time repeatedly asking me to approve every small technical decision.
+
+Make sensible decisions as a senior software architect.
+
+If a critical business decision is required, create a configurable option and document the assumption.
+
+Keep the application running during development wherever possible.
+
+Fix build errors, runtime errors, database errors, API errors, and UI errors as you encounter them.
+
+At the end of every implementation phase:
+
+- Explain what was implemented
+- Explain what is functional
+- Explain what is not yet implemented
+- Provide the exact command to run the application
+- Provide the test results
+- Identify the next implementation phase
+
+FINAL OBJECTIVE:
+
+Deliver a complete, clean, professional, user-friendly, secure, scalable AI-powered ERP and Billing Software.
+
+It must be a real business application—not a visual demo.
+
+It must integrate procurement, supplier intelligence, inventory, manufacturing, sales, GST billing, payments, ledgers, accounting, reports, AI, security, verification, and audit into ONE unified ERP ecosystem.
+
+BUILD THE SOFTWARE, NOT JUST THE DESIGN.
