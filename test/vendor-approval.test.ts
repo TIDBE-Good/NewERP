@@ -62,7 +62,7 @@ describe('Vendor registration → Owner / Manager approval → vendor active', (
 
     // The old "send to vendor" step is gone; a pending vendor's quotation cannot be approved
     await request(app).post(`/api/vendors/${id}/send`).set(PM).send({ channel: 'EMAIL' }).expect(404);
-    const q = await request(app).post('/api/quotations').send({ vendor_id: id, lines: [{ product_id: 1, qty: 1, unit_rate: 10 }] }).expect(201);
+    const q = await request(app).post('/api/quotations').send({ vendor_id: id, credit_days: 30, lines: [{ product_id: 1, qty: 1, unit_rate: 10 }] }).expect(201);
     await request(app).post(`/api/quotations/${q.body.id}/approve`).send({}).expect(422);
 
     // Purchase Manager cannot approve; approval needs every check ticked
@@ -187,11 +187,15 @@ describe('Vendor registration → Owner / Manager approval → vendor active', (
 describe('Owner / Manager approve from the role switcher (decision route)', () => {
   it('lets the Owner approve, blocks the Purchase Manager, and needs a reason to reject', async () => {
     const { db, app } = setup();
-    const OWNER = { 'X-User-Role': 'OWNER', 'X-User-Name': 'Gokul Owner' };
+    // Owner is PIN-protected: without an Owner session the Owner header is ignored
+    const FAKE_OWNER = { 'X-User-Role': 'OWNER', 'X-User-Name': 'Gokul Owner' };
+    const owner = await request(app).post('/api/owner/setup').send({ pin: '2468', name: 'Gokul Owner' }).expect(201);
+    const OWNER = { ...FAKE_OWNER, 'X-Admin-Token': owner.body.token };
     const v1 = (await request(app).post('/api/vendors').set(PM).send(NEW_VENDOR).expect(201)).body.vendor;
     // Purchase Manager cannot approve; no role → 401
     await request(app).post(`/api/vendors/${v1.id}/decision`).set(PM).send({ decision: 'APPROVE', checklist: ALL }).expect(403);
     await request(app).post(`/api/vendors/${v1.id}/decision`).send({ decision: 'APPROVE', checklist: ALL }).expect(401);
+    await request(app).post(`/api/vendors/${v1.id}/decision`).set(FAKE_OWNER).send({ decision: 'APPROVE', checklist: ALL }).expect(401);
     // Owner must tick every check
     await request(app).post(`/api/vendors/${v1.id}/decision`).set(OWNER).send({ decision: 'APPROVE', checklist: { gstin_checked: true } }).expect(422);
     const ok = await request(app).post(`/api/vendors/${v1.id}/decision`).set(OWNER).send({ decision: 'APPROVE', remarks: 'Checked', checklist: ALL }).expect(200);
@@ -204,6 +208,18 @@ describe('Owner / Manager approve from the role switcher (decision route)', () =
     await request(app).post(`/api/vendors/${v2.id}/decision`).set(MANAGER).send({ decision: 'REJECT' }).expect(400);
     const rej = await request(app).post(`/api/vendors/${v2.id}/decision`).set(MANAGER).send({ decision: 'REJECT', remarks: 'No GST proof' }).expect(200);
     expect(rej.body.vendor.status).toBe('REJECTED');
+
+    // Owner has full access: can also register a vendor and add / remove stock
+    await request(app).post('/api/vendors').set(OWNER).send({ ...NEW_VENDOR, code: 'vend-012', name: 'Owner Picked Traders', phone: '9822088888' }).expect(201);
+    await request(app).post('/api/vendors').set(FAKE_OWNER).send({ ...NEW_VENDOR, code: 'vend-013', name: 'Sneaky Traders', phone: '9822077777' }).expect(401);
+    const adj = { type: 'ADD', product_id: 1, store: 'RAW_MATERIAL_STORE', qty: 5, reason_code: 'OPENING_STOCK', reason: 'Owner opening count' };
+    await request(app).post('/api/stock/adjustments').set(FAKE_OWNER).send(adj).expect(403);
+    const sa = await request(app).post('/api/stock/adjustments').set(OWNER).send(adj).expect(201);
+    expect(sa.body.done_by).toBe('Gokul Owner');
+    // Owner PIN is separate from the Admin PIN, and an Owner token cannot act as Admin
+    await request(app).post('/api/owner/login').send({ pin: '1111', name: 'X Y' }).expect(401);
+    expect((await request(app).get('/api/admin/status').set({ 'X-Admin-Token': owner.body.token })).body.signed_in).toBe(false);
+    expect((await request(app).get('/api/owner/status').set({ 'X-Admin-Token': owner.body.token })).body.signed_in).toBe(true);
     db.close();
   });
 });

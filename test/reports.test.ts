@@ -19,7 +19,7 @@ describe('Daily work report', () => {
     const before = (await request(app).get(`/api/reports/daily?date=${d}`).expect(200)).body.total;
 
     // Do some work as Priya
-    const qt = await request(app).post('/api/quotations').set(PM).send({ vendor_id: 1, lines: [{ product_id: 1, qty: 10, unit_rate: 100 }] }).expect(201);
+    const qt = await request(app).post('/api/quotations').set(PM).send({ vendor_id: 1, credit_days: 30, lines: [{ product_id: 1, qty: 10, unit_rate: 100 }] }).expect(201);
     await request(app).post(`/api/quotations/${qt.body.id}/approve`).set(PM).send({}).expect(200);
     await request(app).post('/api/purchase-entries').set(PM).send({
       invoice_no: 'R-1', invoice_date: d, vendor_id: 1, payment_mode: 'CASH', godown: 'MAIN_GODOWN',
@@ -31,7 +31,7 @@ describe('Daily work report', () => {
     expect(rep.total).toBe(before + 4);
     const mine = rep.rows.slice(-4);
     expect(mine.map((r: any) => r.action)).toEqual(['Quotation created', 'Quotation approved', 'Purchase bill entered', 'Product added']);
-    expect(mine.map((r: any) => r.section)).toEqual(['1B Quotations', '1B Quotations', '1B Purchase entry', '0 Masters']);
+    expect(mine.map((r: any) => r.section)).toEqual(['Quotations', 'Quotations', 'Purchase entry', 'Masters']);
     expect(mine.every((r: any) => r.done_by === 'Priya')).toBe(true);
     expect(mine[0]).toMatchObject({ reference: qt.body.number, amount: 1180 }); // 10 × 100 + 18 % GST
     expect(mine[1].amount).toBeNull(); // approval does not count the money twice
@@ -39,7 +39,7 @@ describe('Daily work report', () => {
     expect(mine[2].reference).toMatch(/^PE\/.*\(bill R-1\)$/);
     expect(mine[3].reference).toBe('RM-999 – Test Rod');
     expect(rep.people).toContain('Priya');
-    expect(rep.sections.find((s: any) => s.section === '1B Purchase entry')).toMatchObject({ count: 1, amount: 1180 });
+    expect(rep.sections.find((s: any) => s.section === 'Purchase entry')).toMatchObject({ count: 1, amount: 1180 });
     expect(rep.rows[0].time).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     expect(rep.last_id).toBeGreaterThan(0);
 
@@ -61,7 +61,7 @@ describe('Daily work report', () => {
     const text = r.text;
     expect(text.charCodeAt(0)).toBe(0xfeff); // BOM so Excel shows ₹ correctly
     expect(text).toContain('S.No,Time,Section,Action,Reference,Details,Amount (₹),Done by');
-    expect(text).toContain('0 Masters,Product added');
+    expect(text).toContain('Masters,Product added');
     expect(text).toContain(',Ravi');
     // Quotes inside text are escaped
     expect(text).toContain('"SP-9 – =HYPERLINK(""x""), ""quoted"""');

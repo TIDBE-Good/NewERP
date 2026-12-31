@@ -2,6 +2,7 @@ import type { Db } from './db.js';
 import { AppError, todayISO } from './validators.js';
 import { COMPANY_STATE_CODE, adjustStock, logAudit, nextSeq, targetStoreForCategory, withTx } from './workflow.js';
 import { calcPurchase, MAX_ROUND_OFF } from '../shared/purchaseCalc.js';
+import { endOfMonth, SQL_END_OF_MONTH } from '../shared/expiryMonth.js';
 import { entryVerified } from './goodsReceipt.js';
 import { entryReturnNumber, supplierBalance } from './purchaseBook.js';
 
@@ -22,6 +23,7 @@ export type PurchaseEntryInput = {
   vendor_id: number;
   reverse_charge?: boolean;
   payment_mode: (typeof PURCHASE_PAYMENT_MODES)[number];
+  credit_days?: number | null;
   godown: (typeof GODOWNS)[number];
   cess?: number;
   discount?: number;
@@ -224,11 +226,16 @@ export function migratePurchaseEntries(db: Db): void {
   if (!prodCols.has('purchase_unit')) db.exec(`ALTER TABLE products ADD COLUMN purchase_unit TEXT NOT NULL DEFAULT ''`);
   if (!prodCols.has('conversion')) db.exec(`ALTER TABLE products ADD COLUMN conversion REAL NOT NULL DEFAULT 1`);
   if (!pcols.has('bill_amount')) db.exec(`ALTER TABLE purchase_entries ADD COLUMN bill_amount REAL`);
+  if (!pcols.has('credit_days')) db.exec(`ALTER TABLE purchase_entries ADD COLUMN credit_days INTEGER`);
   const qcols = new Set((db.prepare(`PRAGMA table_info(quotations)`).all() as any[]).map((c) => c.name));
   const lcols = new Set((db.prepare(`PRAGMA table_info(purchase_entry_lines)`).all() as any[]).map((c) => c.name));
   if (!lcols.has('batch_no')) db.exec(`ALTER TABLE purchase_entry_lines ADD COLUMN batch_no TEXT`);
   if (!lcols.has('expiry_date')) db.exec(`ALTER TABLE purchase_entry_lines ADD COLUMN expiry_date TEXT`);
+  // Expiry is a month now: move any older full dates to the last day of their month
+  db.exec(`UPDATE purchase_entry_lines SET expiry_date = ${SQL_END_OF_MONTH('expiry_date')} WHERE expiry_date IS NOT NULL AND expiry_date <> ${SQL_END_OF_MONTH('expiry_date')}`);
   if (!qcols.has('invoice_type')) db.exec(`ALTER TABLE quotations ADD COLUMN invoice_type TEXT NOT NULL DEFAULT 'CREDIT'`);
+  // Credit period in days – only for Credit invoices
+  if (!qcols.has('credit_days')) db.exec(`ALTER TABLE quotations ADD COLUMN credit_days INTEGER`);
 }
 
 /** Older databases only allowed CREDIT/CASH/UPI/CARD/BANK_TRANSFER – rebuild the table once so MULTIPLE is allowed too. */
@@ -347,8 +354,8 @@ function savePurchaseEntry(db: Db, input: PurchaseEntryInput, editId: number | n
       db.prepare(
         `UPDATE purchase_entries SET date = ?, invoice_no = ?, invoice_date = ?, po_id = ?, vendor_id = ?, invoice_type = ?, reverse_charge = ?, payment_mode = ?, godown = ?,
            taxable_amount = ?, cgst = ?, sgst = ?, igst = ?, cess = ?, discount = ?, freight = ?, round_off = ?, invoice_value = ?, tcs = ?, net_payable = ?,
-           notes = ?, bill_amount = ? WHERE id = ?`,
-      ).run(...fields, (input.notes ?? '').trim() || null, input.bill_amount ?? null, id);
+           notes = ?, bill_amount = ?, credit_days = ? WHERE id = ?`,
+      ).run(...fields, (input.notes ?? '').trim() || null, input.bill_amount ?? null, input.payment_mode === 'CREDIT' ? (input.credit_days ?? 15) : null, id);
       // Take the old bill's goods back out of stock before the changed lines go in
       reversePurchaseStock(db, old);
       db.prepare(`DELETE FROM purchase_entry_lines WHERE entry_id = ?`).run(id);
@@ -356,13 +363,13 @@ function savePurchaseEntry(db: Db, input: PurchaseEntryInput, editId: number | n
     number = nextSeq(db, 'purchase_entries', 'PE');
     const r = db.prepare(
       `INSERT INTO purchase_entries (number, date, invoice_no, invoice_date, po_id, vendor_id, invoice_type, reverse_charge, payment_mode, godown,
-         taxable_amount, cgst, sgst, igst, cess, discount, freight, round_off, invoice_value, tcs, net_payable, notes, created_by, bill_amount, receipt_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')`,
+         taxable_amount, cgst, sgst, igst, cess, discount, freight, round_off, invoice_value, tcs, net_payable, notes, created_by, bill_amount, credit_days, receipt_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')`,
     ).run(
       number, date, invoiceNo, input.invoice_date, input.po_id ?? null, vendor.id, interState ? 'INTER_STATE' : 'INTRA_STATE',
       input.reverse_charge ? 1 : 0, input.payment_mode, input.godown,
       t.taxable_amount, t.cgst, t.sgst, t.igst, t.cess, t.discount, t.freight, t.round_off, t.invoice_value, t.tcs, t.net_payable,
-      (input.notes ?? '').trim() || null, (input.created_by ?? '').trim() || null, input.bill_amount ?? null,
+      (input.notes ?? '').trim() || null, (input.created_by ?? '').trim() || null, input.bill_amount ?? null, input.payment_mode === 'CREDIT' ? (input.credit_days ?? 15) : null,
     );
     id = Number(r.lastInsertRowid);
     }
@@ -375,7 +382,7 @@ function savePurchaseEntry(db: Db, input: PurchaseEntryInput, editId: number | n
       const p = products[i];
       const discPct = c.gross > 0 ? Math.round((c.disc_amt / c.gross) * 10000) / 100 : 0;
       ins.run(id, i + 1, p.id, (l.description ?? '').trim() || p.name, p.unit, l.qty, l.mrp ?? 0, l.rate, discPct, c.disc_amt, c.taxable, calcLines[i].gst_rate, c.cgst, c.sgst, c.igst,
-        (l.batch_no ?? '').trim() || null, l.expiry_date || null);
+        (l.batch_no ?? '').trim() || null, endOfMonth(l.expiry_date)); // expiry = month → last day of it
       // Goods bought show in current stock at once – waiting in RECEIVING until checked and sent to a warehouse (2A)
       adjustStock(db, { productId: p.id, store: purchaseStore(pending, p.category), delta: l.qty, movementType: 'PURCHASE', refType: 'purchase_entry', refId: id, refNumber: number, notes: `Bill ${invoiceNo} – ${vendor.name}` });
     });

@@ -40,6 +40,8 @@ export function QuotationFormModal({ quotationId, onClose }: { quotationId: numb
 
   const v = q?.vendor;
   const igst = q?.tax_type === 'IGST';
+  // Quotations made with P/O Rate only carry quantity 1 – show the column only for older ones with a real quantity
+  const showQty = !!q?.lines?.some((l: any) => Number(l.qty) !== 1);
 
   return createPortal(
     <div className="print-area fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 print:static print:bg-white dark:print:bg-slate-900 print:p-0" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -48,7 +50,7 @@ export function QuotationFormModal({ quotationId, onClose }: { quotationId: numb
         <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
           <div>
             <div className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100"><FileText className="h-5 w-5 text-indigo-600 dark:text-indigo-400" /> Quotation {q ? q.number : ''}</div>
-            {q && <div className="text-xs text-slate-500 dark:text-slate-400">{q.quote_ref ? `Vendor ref: ${q.quote_ref} · ` : 'Rates agreed with the vendor · '}Date {dateFmt(q.date)}{q.valid_until ? ` · Valid until ${dateFmt(q.valid_until)}` : ''}{q.delivery_days ? ` · Delivery in ${q.delivery_days} days` : ''}{q.invoice_type ? ` · Invoice type: ${invoiceTypeLabel(q.invoice_type)}` : ''}</div>}
+            {q && <div className="text-xs text-slate-500 dark:text-slate-400">{q.quote_ref ? `Vendor ref: ${q.quote_ref} · ` : 'Rates agreed with the vendor · '}Date {dateFmt(q.date)}{q.valid_until ? ` · Valid until ${dateFmt(q.valid_until)}` : ''}{q.delivery_days ? ` · Delivery in ${q.delivery_days} days` : ''}{q.invoice_type ? ` · Invoice type: ${invoiceTypeLabel(q.invoice_type)}` : ''}{q.invoice_type === 'CREDIT' && q.credit_days ? ` · Credit period: ${q.credit_days} days` : ''}</div>}
           </div>
           <div className="no-print flex items-center gap-2">
             <button onClick={() => window.print()} className="inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"><Printer className="h-4 w-4" /> Print</button>
@@ -93,7 +95,7 @@ export function QuotationFormModal({ quotationId, onClose }: { quotationId: numb
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs text-slate-500 dark:text-slate-400 [&_th]:border [&_th]:border-slate-200 [&_th]:px-2 [&_th]:py-1.5">
-                      <th>#</th><th>Item</th><th>HSN</th><th className="text-right">Quantity</th><th className="text-right">Rate / unit</th><th className="text-right">Taxable value</th>
+                      <th>#</th><th>Item</th><th>HSN</th>{showQty && <th className="text-right">Quantity</th>}<th className="text-right">P/O Rate</th><th className="text-right">Taxable value</th>
                       <th className="text-right">GST %</th>
                       {igst ? <th className="text-right">IGST</th> : <><th className="text-right">CGST</th><th className="text-right">SGST</th></>}
                       <th className="text-right">Amount</th>
@@ -105,7 +107,7 @@ export function QuotationFormModal({ quotationId, onClose }: { quotationId: numb
                         <td className="text-slate-500 dark:text-slate-400">{i + 1}</td>
                         <td><div className="font-medium">{l.product_name}</div><div className="text-xs text-slate-500 dark:text-slate-400">{l.sku}</div></td>
                         <td>{l.hsn_code}</td>
-                        <td className="text-right">{qtyFmt(l.qty)} {l.unit}</td>
+                        {showQty && <td className="text-right">{qtyFmt(l.qty)} {l.unit}</td>}
                         <td className="text-right font-semibold text-indigo-700 dark:text-indigo-300">{inr(l.unit_rate)}</td>
                         <td className="text-right">{inr(l.taxable)}</td>
                         <td className="text-right">{l.gst_rate}%</td>

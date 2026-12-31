@@ -9,13 +9,13 @@ const qtyFmt = (n: number) => Number(n || 0).toLocaleString('en-IN', { maximumFr
 const dateFmt = (d?: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
 const CATEGORY: Record<string, string> = { RAW_MATERIAL: 'Raw material', SPARE_PART: 'Spare part', SEMI_FINISHED: 'Semi-finished', FINISHED_GOOD: 'Finished good' };
 const STORE: Record<string, string> = {
-  RECEIVING: 'Receiving – waiting to be checked (2A)', RAW_MATERIAL_STORE: 'Raw material store', SPARE_PARTS_STORE: 'Spare parts store', QUARANTINE: 'Quarantine',
+  RECEIVING: 'Receiving – waiting to be checked in Receive Goods', RAW_MATERIAL_STORE: 'Raw material store', SPARE_PARTS_STORE: 'Spare parts store', QUARANTINE: 'Quarantine',
   WIP_LINE: 'Production line', FINISHED_GOODS_STORE: 'Finished goods store', DAMAGED_HOLD: 'Damaged items area',
 };
 const MOVE: Record<string, string> = {
   PURCHASE: 'Purchase entry', PURCHASE_EDIT: 'Purchase entry edited (old qty out)', SALE: 'Sale', GRN_ACCEPTED: 'Checked → sent to warehouse', GRN_CHECKED: 'Checked (out of Receiving)', GRN_DAMAGED: 'Damaged on arrival',
   REALLOCATION_OUT: 'Moved out', REALLOCATION_IN: 'Moved in', VENDOR_RETURN: 'Returned to vendor',
-  ADMIN_ADD: 'Added by Admin (adjustment)', SALES_RETURN: 'Sales return (back to stock)', SALES_RETURN_DAMAGED: 'Sales return – damaged', ADMIN_REMOVE: 'Removed by Admin (adjustment)', PURCHASE_RETURN: 'Purchase return (debit note)',
+  ADMIN_ADD: 'Added by Admin / Owner (adjustment)', SALES_RETURN: 'Debit note – goods back from customer', SALES_RETURN_DAMAGED: 'Debit note – damaged goods back', ADMIN_REMOVE: 'Removed by Admin / Owner (adjustment)', PURCHASE_RETURN: 'Credit note (goods returned to supplier)', MFG_CONSUME: 'Used in production (manufacturing journal)', MFG_PRODUCE: 'Made in production (manufacturing journal)', MFG_BYPRODUCT: 'By-product / scrap from production',
 };
 
 /**
@@ -48,7 +48,7 @@ export function CurrentStock() {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"><Boxes className="h-5 w-5 text-indigo-500" /> Current Stock</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Updated automatically from every purchase entry (and sales). New bills wait in Receiving until checked in 2A.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Updated automatically from every purchase entry (and sales). New bills wait in Receiving until checked in Receive Goods.</p>
         </div>
         <div className="flex items-center gap-2">
           <label className="relative">

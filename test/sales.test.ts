@@ -67,7 +67,7 @@ describe('Sales – customers and sales entry', () => {
     // Daily report shows the sale with its amount
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const rep = (await request(app).get(`/api/reports/daily?date=${today}`).expect(200)).body;
-    const row = rep.rows.find((r: any) => r.section === '5 Sales');
+    const row = rep.rows.find((r: any) => r.section === 'Sales');
     expect(row.amount).toBe(8596);
     db.close();
   });

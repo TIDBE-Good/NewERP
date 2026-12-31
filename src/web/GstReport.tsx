@@ -1,22 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ArrowRight, Boxes, CheckCircle2, Download, FileText, Pencil, Printer, ReceiptText, ShoppingBag, ShoppingCart, Landmark,
-} from 'lucide-react';
-import { api } from './api';
+import { Download, Printer } from 'lucide-react';
+import { api, withAuth } from './api';
+import { KeyboardSelect } from './KeyboardSelect';
 
-/**
- * Production module – one company, same records as the Purchase module.
- * Workflow: 1 Buying (vendor bill → receive goods) → 2 Stock → 3 Sales → 4 GST (report).
- */
-export type ProdTab = 'p_buying' | 'p_stock' | 'p_sales' | 'p_gst';
-
-export const PROD_STEPS = [
-  { id: 'p_buying', label: 'Buying', sub: 'Enter the vendor’s bill, then receive the goods into the store', icon: ShoppingBag },
-  { id: 'p_stock', label: 'Stock', sub: 'What is in each store right now – updated by buying and sales', icon: Boxes },
-  { id: 'p_sales', label: 'Sales', sub: 'Customers and sales invoices – stock is taken out when you sell', icon: ShoppingCart },
-  { id: 'p_gst', label: 'GST', sub: 'Monthly GST report – output tax, input credit and tax to pay', icon: Landmark },
-] as const;
-
+/** Monthly GST report – output tax (sales), input tax credit (purchases), set-off and tax to pay. */
 const rupees = (n: number | string | null | undefined) =>
   `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -25,104 +12,6 @@ const monthName = (m: string) => {
   return new Date(y, mo - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 };
 
-/** "Next step" bar at the bottom of each tab, so the work always flows forward. */
-export function NextStep({ tab, onGo, note }: { tab: ProdTab; onGo: (t: ProdTab) => void; note?: string }) {
-  const i = PROD_STEPS.findIndex((s) => s.id === tab);
-  const next = PROD_STEPS[i + 1];
-  if (!next) return null;
-  return (
-    <div className="print:hidden flex flex-col items-start justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
-      <p className="text-sm text-slate-600 dark:text-slate-400">
-        <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-        {note ?? 'Done here?'} Next: <strong className="text-slate-900 dark:text-slate-100">{i + 2}. {next.label}</strong> – {next.sub.toLowerCase()}.
-      </p>
-      <button type="button" onClick={() => onGo(next.id)}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-        Go to {next.label} <ArrowRight className="h-4 w-4" />
-      </button>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 1. Buying – vendor bills (purchase entries); receiving is shown below it by App
-// ---------------------------------------------------------------------------
-export function BuyingBills({ entries, onNew, onView, onEdit }: {
-  entries: any[];
-  onNew: () => void;
-  onView: (id: number) => void;
-  onEdit: (id: number) => void;
-}) {
-  const pending = entries.filter((e) => e.receipt_status === 'PENDING');
-  return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50 sm:px-5">
-        <div>
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            <span className="rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">1A</span>
-            Vendor bills (purchase entry)
-          </h2>
-          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Type in the vendor’s bill – items, GST, freight. The GST on it becomes your input credit.</p>
-        </div>
-        <button type="button" onClick={onNew}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-          <ReceiptText className="h-4 w-4" /> New Purchase Entry
-        </button>
-      </header>
-      <div className="p-4 sm:p-5">
-        {pending.length > 0 && (
-          <p className="mb-3 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
-            {pending.length} bill{pending.length > 1 ? 's have' : ' has'} goods not received yet. Receive them in <strong>1B</strong> below so they reach the store and can be sold.
-          </p>
-        )}
-        {entries.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-            No bills yet. Press <strong>New Purchase Entry</strong> to enter the first vendor bill.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                  <th className="py-2 pl-4 pr-3 font-semibold">Entry</th>
-                  <th className="py-2 pr-3 font-semibold">Vendor / bill</th>
-                  <th className="py-2 pr-3 font-semibold">Goods</th>
-                  <th className="py-2 pr-3 text-right font-semibold">Net payable</th>
-                  <th className="py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {entries.slice(0, 15).map((e) => (
-                  <tr key={e.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                    <td className="py-2 pl-4 pr-3"><div className="font-semibold">{e.number}</div><div className="text-xs text-slate-500 dark:text-slate-400">{e.date}</div></td>
-                    <td className="py-2 pr-3"><div>{e.vendor_name}</div><div className="text-xs text-slate-500 dark:text-slate-400">Bill {e.invoice_no} · {e.invoice_date}</div></td>
-                    <td className="py-2 pr-3">
-                      {e.receipt_status === 'PENDING'
-                        ? <span className="rounded border border-dashed border-indigo-400 px-1.5 py-0.5 text-xs font-medium text-indigo-800 dark:border-indigo-500 dark:text-indigo-200">To receive</span>
-                        : <span className="rounded border border-slate-300 px-1.5 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:text-slate-300">In store</span>}
-                    </td>
-                    <td className="py-2 pr-3 text-right font-semibold tabular-nums">{rupees(e.net_payable)}</td>
-                    <td className="py-2 text-right">
-                      <span className="inline-flex gap-1.5">
-                        <button type="button" onClick={() => onView(e.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><FileText className="h-3.5 w-3.5" /> View</button>
-                        <button type="button" onClick={() => onEdit(e.id)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700"><Pencil className="h-3.5 w-3.5" /> Edit</button>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {entries.length > 15 && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Showing the latest 15 of {entries.length} bills.</p>}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 4. GST report
-// ---------------------------------------------------------------------------
 export function GstReport({ refreshKey }: { refreshKey: unknown }) {
   const [months, setMonths] = useState<string[]>([]);
   const [month, setMonth] = useState(thisMonth());
@@ -146,8 +35,7 @@ export function GstReport({ refreshKey }: { refreshKey: unknown }) {
       <td className={num}>{rupees(h.igst)}</td>
       <td className={num}>{rupees(h.cgst)}</td>
       <td className={num}>{rupees(h.sgst)}</td>
-      <td className={num}>{rupees(h.cess)}</td>
-      <td className={`${num} font-semibold`}>{rupees(h.igst + h.cgst + h.sgst + h.cess)}</td>
+      <td className={`${num} font-semibold`}>{rupees(h.igst + h.cgst + h.sgst)}</td>
     </tr>
   );
 
@@ -156,13 +44,17 @@ export function GstReport({ refreshKey }: { refreshKey: unknown }) {
       <div className="print:hidden flex flex-wrap items-end justify-between gap-3">
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Month</span>
-          <select value={month} onChange={(e) => setMonth(e.target.value)}
-            className="w-56 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900">
-            {(months.length ? months : [month]).map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
-          </select>
+          <KeyboardSelect
+            className="w-56 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+            ariaLabel="Month"
+            placeholder="Select month…"
+            value={month}
+            onChange={setMonth}
+            options={(months.length ? months : [month]).map((m) => ({ value: m, label: monthName(m) }))}
+          />
         </label>
         <div className="flex gap-2">
-          <a href={`/api/gst/report.csv?month=${month}`} download className={btn} title="Download as a file that opens in Excel"><Download className="h-4 w-4" /> Download Excel</a>
+          <a href={withAuth(`/api/gst/report.csv?month=${month}`)} download className={btn} title="Download as a file that opens in Excel"><Download className="h-4 w-4" /> Download Excel</a>
           <button type="button" onClick={() => window.print()} className={btn}><Printer className="h-4 w-4" /> Print / PDF</button>
         </div>
       </div>
@@ -174,8 +66,8 @@ export function GstReport({ refreshKey }: { refreshKey: unknown }) {
           {/* Headline numbers */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Sales (taxable)" value={rupees(g.outward.taxable)} sub={`${g.outward.count} invoice${g.outward.count === 1 ? '' : 's'}`} />
-            <Stat label="Output GST" value={rupees(g.outward.total_tax)} sub={g.outward.returns?.count ? `After ${g.outward.returns.count} credit note${g.outward.returns.count > 1 ? 's' : ''}` : 'Tax charged on sales'} />
-            <Stat label="Input GST credit" value={rupees(g.credit.igst + g.credit.cgst + g.credit.sgst + g.credit.cess)} sub={`${g.inward.count} purchase bill${g.inward.count === 1 ? '' : 's'}${g.inward.returns?.count ? ` · less ${g.inward.returns.count} return${g.inward.returns.count > 1 ? 's' : ''}` : ''}`} />
+            <Stat label="Output GST" value={rupees(g.outward.total_tax)} sub={g.outward.returns?.count ? `After ${g.outward.returns.count} debit note${g.outward.returns.count > 1 ? 's' : ''}` : 'Tax charged on sales'} />
+            <Stat label="Input GST credit" value={rupees(g.credit.igst + g.credit.cgst + g.credit.sgst)} sub={`${g.inward.count} purchase bill${g.inward.count === 1 ? '' : 's'}${g.inward.returns?.count ? ` · less ${g.inward.returns.count} return${g.inward.returns.count > 1 ? 's' : ''}` : ''}`} />
             <Stat label="Tax to pay in cash" value={rupees(g.cash_total)} sub={g.carry_forward_total > 0 ? `${rupees(g.carry_forward_total)} credit carried forward` : 'After using input credit'} highlight={g.cash_total > 0} />
           </div>
 
@@ -190,16 +82,16 @@ export function GstReport({ refreshKey }: { refreshKey: unknown }) {
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">
                     <th className={th}>Tax head</th><th className={`${th} text-right`}>IGST</th><th className={`${th} text-right`}>CGST</th>
-                    <th className={`${th} text-right`}>SGST</th><th className={`${th} text-right`}>Cess</th><th className={`${th} text-right`}>Total</th>
+                    <th className={`${th} text-right`}>SGST</th><th className={`${th} text-right`}>Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {headsRow('Output GST on sales', g.outward.returns?.count > 0 ? g.outward.gross : g.outward)}
-                  {g.outward.returns?.count > 0 && headsRow(`Less: sales returns (${g.outward.returns.count} credit note${g.outward.returns.count > 1 ? 's' : ''})`, g.outward.returns)}
+                  {g.outward.returns?.count > 0 && headsRow(`Less: debit notes – goods back from customers (${g.outward.returns.count})`, g.outward.returns)}
                   {g.outward.returns?.count > 0 && headsRow('Net output GST on sales', g.outward)}
                   {g.inward.reverse_charge.count > 0 && headsRow('Tax on reverse-charge purchases', g.inward.reverse_charge)}
                   {g.inward.returns?.count > 0 && headsRow('Input GST on purchases', g.inward)}
-                  {g.inward.returns?.count > 0 && headsRow(`Less: purchase returns (${g.inward.returns.count} debit note${g.inward.returns.count > 1 ? 's' : ''})`, g.inward.returns)}
+                  {g.inward.returns?.count > 0 && headsRow(`Less: credit notes – goods returned (${g.inward.returns.count})`, g.inward.returns)}
                   {headsRow(g.inward.returns?.count > 0 ? 'Net input GST credit (used against output tax)' : 'Less: input GST credit (purchases)', g.credit)}
                   {headsRow('Tax to pay in cash', g.cash, true)}
                   {headsRow('Credit carried forward to next month', g.carry_forward)}

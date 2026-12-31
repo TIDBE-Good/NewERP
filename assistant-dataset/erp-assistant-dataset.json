@@ -1,0 +1,1231 @@
+{
+  "name": "ERP Assistant – knowledge base and examples",
+  "created": "2026-12-19",
+  "note": "Built-in assistant: word rules + a naive Bayes model trained on training_sentences and on learned_from_chats (it keeps learning from daily chats). No AI service. Answers come from live ERP data through the data tools.",
+  "example_data": "copy of the company ERP data (contains real figures – keep it inside the company)",
+  "access_rules": {
+    "owner_admin": "Everything, including staff logins and everyone’s activity",
+    "employee": "Only the tabs ticked on their login, plus their own activity"
+  },
+  "suggested_questions": {
+    "owner": [
+      "Any pending purchase orders?",
+      "Sales this month",
+      "Which items are low on stock?",
+      "How much do we owe vendors?",
+      "Which vendors sent damaged goods?",
+      "Production this week",
+      "GST this month",
+      "Show staff logins"
+    ],
+    "purchase_staff": [
+      "Any pending purchase orders?",
+      "How much do we owe vendors?",
+      "Which vendors sent damaged goods?",
+      "What did I do today?"
+    ],
+    "sales_staff": [
+      "Sales this month",
+      "What did I do today?"
+    ]
+  },
+  "topics": [
+    {
+      "topic": "damage_and_returns",
+      "area": "Buying",
+      "access": "Owner / Admin, or employees with the “Buying” tab",
+      "trigger_pattern": "\\b(damage[ds]?|damaging|broken|defect\\w*|faulty|credit ?notes?|debit ?notes?|cn|returns? to (the )?vendors?|returned to|purchase returns?|short(age)? (received|supply|delivered)|rejected|replacement)\\b"
+    },
+    {
+      "topic": "staff_logins",
+      "area": "Staff logins",
+      "access": "Owner / Admin only",
+      "trigger_pattern": "\\b(staff|employees?|logins?|users?|team|workers?|who (can|has) access)\\b"
+    },
+    {
+      "topic": "activity",
+      "area": "Activity",
+      "access": "Everyone signed in (employees: own data only)",
+      "trigger_pattern": "\\b(activity|activities|what (did|was|has|have)|happened|going on|who did|work done|done today|history|log|updates?)\\b"
+    },
+    {
+      "topic": "quotations",
+      "area": "Buying",
+      "access": "Owner / Admin, or employees with the “Buying” tab",
+      "trigger_pattern": "\\b(quotes?|quotations?|rfq)\\b"
+    },
+    {
+      "topic": "purchase_orders",
+      "area": "Buying",
+      "access": "Owner / Admin, or employees with the “Buying” tab",
+      "trigger_pattern": "\\b(purchase orders?|p\\.?o\\.?s?|overdue orders?|orders? (to|pending|open)|open orders?|late orders?|pending orders?)\\b"
+    },
+    {
+      "topic": "purchase_bills",
+      "area": "Buying",
+      "access": "Owner / Admin, or employees with the “Buying” tab",
+      "trigger_pattern": "\\b(purchase bills?|purchases?|bought|buying|payables?|owe|owed|dues?|outstanding|pay (to )?vendors?|supplier payments?|spent|spend)\\b"
+    },
+    {
+      "topic": "goods_receipts",
+      "area": "Receiving goods",
+      "access": "Owner / Admin, or employees with the “Receiving goods” tab",
+      "trigger_pattern": "\\b(receiv(e|ed|ing)|receipts?|grns?|deliver(y|ies|ed)|check(ed)? in|arrived|inward)\\b"
+    },
+    {
+      "topic": "production",
+      "area": "Production",
+      "access": "Owner / Admin, or employees with the “Production” tab",
+      "trigger_pattern": "\\b(production|produc(e|ed)|manufactur\\w*|made|making|journals?|bom)\\b"
+    },
+    {
+      "topic": "stock",
+      "area": "Stock control",
+      "access": "Owner / Admin, or employees with the “Stock control” tab",
+      "trigger_pattern": "\\b(stocks?|inventory|reorder|low|running out|shortage|on hand|in hand|available|availability|quantity|qty|godown|stores?)\\b|\\b(do|does|did|whether|if) we (still )?(have|got) (any )?(?!to\\b|a look\\b)[a-z]{3,}"
+    },
+    {
+      "topic": "sales",
+      "area": "Sales",
+      "access": "Owner / Admin, or employees with the “Sales” tab",
+      "trigger_pattern": "\\b(sales?|sold|sell|selling|invoices?|customers?|revenue|estimates?|receivables?|earned|income)\\b"
+    },
+    {
+      "topic": "business_report",
+      "area": "Reports",
+      "access": "Owner / Admin, or employees with the “Reports” tab",
+      "trigger_pattern": "\\b(reports?|gst|tax|profit|month by month|trend|compare|comparison)\\b"
+    },
+    {
+      "topic": "vendors",
+      "area": "Buying",
+      "access": "Owner / Admin, or employees with the “Buying” tab",
+      "trigger_pattern": "\\b(vendors?|suppliers?)\\b"
+    }
+  ],
+  "time_periods": [
+    {
+      "period": "today",
+      "label": "today",
+      "trigger_pattern": "\\b(today|todays|today's|now)\\b"
+    },
+    {
+      "period": "yesterday",
+      "label": "yesterday",
+      "trigger_pattern": "\\byesterday\\b"
+    },
+    {
+      "period": "last_week",
+      "label": "last week",
+      "trigger_pattern": "\\b(last|previous) week\\b"
+    },
+    {
+      "period": "this_week",
+      "label": "this week",
+      "trigger_pattern": "\\b(this|current) week\\b"
+    },
+    {
+      "period": "last_month",
+      "label": "last month",
+      "trigger_pattern": "\\b(last|previous) month\\b"
+    },
+    {
+      "period": "this_month",
+      "label": "this month",
+      "trigger_pattern": "\\b(this|current) month\\b|\\bmonthly\\b"
+    },
+    {
+      "period": "this_year",
+      "label": "this financial year",
+      "trigger_pattern": "\\b(this year|financial year|fy|yearly|annual)\\b"
+    },
+    {
+      "period": "all",
+      "label": "all time",
+      "trigger_pattern": "\\b(all time|ever|overall|so far|till date|to date)\\b"
+    }
+  ],
+  "spelling_vocabulary": [
+    "purchase",
+    "purchases",
+    "order",
+    "orders",
+    "pending",
+    "vendor",
+    "vendors",
+    "supplier",
+    "suppliers",
+    "quotation",
+    "quotations",
+    "stock",
+    "stocks",
+    "inventory",
+    "sales",
+    "invoice",
+    "invoices",
+    "customer",
+    "customers",
+    "production",
+    "manufacturing",
+    "damaged",
+    "damage",
+    "credit",
+    "debit",
+    "note",
+    "notes",
+    "return",
+    "returns",
+    "returned",
+    "received",
+    "receipt",
+    "receipts",
+    "delivery",
+    "deliveries",
+    "report",
+    "reports",
+    "staff",
+    "employee",
+    "employees",
+    "payment",
+    "payments",
+    "outstanding",
+    "yesterday",
+    "today",
+    "month",
+    "week",
+    "reorder",
+    "approval",
+    "approved",
+    "verification",
+    "bills",
+    "bill",
+    "owe",
+    "owed",
+    "products",
+    "product",
+    "quantity",
+    "available",
+    "running",
+    "shortage",
+    "estimate",
+    "estimates",
+    "activity",
+    "happened",
+    "business",
+    "summary",
+    "overview",
+    "broken",
+    "defective",
+    "rejected",
+    "waiting",
+    "approve",
+    "anything",
+    "something",
+    "already",
+    "asked",
+    "question",
+    "answer",
+    "understand",
+    "details",
+    "explain",
+    "manufacture",
+    "produce",
+    "delivered",
+    "stuck",
+    "still",
+    "hello",
+    "thanks"
+  ],
+  "data_tools": [
+    {
+      "name": "vendors",
+      "area": "Buying",
+      "description": "Vendors (suppliers): how many, which are waiting for verification, and details of vendors matching a name, code, phone or GSTIN.",
+      "inputs": {
+        "search": {
+          "type": "string",
+          "description": "Part of a vendor name, code, phone or GSTIN (optional)"
+        }
+      }
+    },
+    {
+      "name": "quotations",
+      "area": "Buying",
+      "description": "Vendor quotations: count by status (DRAFT, APPROVED, REJECTED, CONVERTED) and the latest ones.",
+      "inputs": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "APPROVED",
+            "REJECTED",
+            "CONVERTED"
+          ],
+          "description": "Only this status (optional)"
+        }
+      }
+    },
+    {
+      "name": "purchase_orders",
+      "area": "Buying",
+      "description": "Purchase orders: open orders still to be received, late orders (past expected date) and totals.",
+      "inputs": {}
+    },
+    {
+      "name": "purchase_bills",
+      "area": "Buying",
+      "description": "Purchase bills (purchase entries) in a period: count, total, top vendors, latest bills. Also money still owed to each vendor (bills minus payments minus credit notes).",
+      "inputs": {
+        "period": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "this_week",
+            "last_week",
+            "this_month",
+            "last_month",
+            "this_year",
+            "all"
+          ],
+          "description": "Time period (default this_month). this_year = financial year from 1 April."
+        },
+        "vendor": {
+          "type": "string",
+          "description": "Part of a vendor name (optional)"
+        }
+      }
+    },
+    {
+      "name": "goods_receipts",
+      "area": "Receiving goods",
+      "description": "Goods received (deliveries checked in) in a period, the latest receipts, and purchase orders still waiting for delivery.",
+      "inputs": {
+        "period": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "this_week",
+            "last_week",
+            "this_month",
+            "last_month",
+            "this_year",
+            "all"
+          ],
+          "description": "Time period (default this_month). this_year = financial year from 1 April."
+        }
+      }
+    },
+    {
+      "name": "production",
+      "area": "Production",
+      "description": "Production bills (manufacturing journals) in a period: how much of each product was made and at what cost.",
+      "inputs": {
+        "period": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "this_week",
+            "last_week",
+            "this_month",
+            "last_month",
+            "this_year",
+            "all"
+          ],
+          "description": "Time period (default this_month). this_year = financial year from 1 April."
+        },
+        "product": {
+          "type": "string",
+          "description": "Part of a product name (optional)"
+        }
+      }
+    },
+    {
+      "name": "stock",
+      "area": "Stock control",
+      "description": "Stock on hand: items below their reorder level, and the quantity of any product in each store.",
+      "inputs": {
+        "search": {
+          "type": "string",
+          "description": "Part of a product name or SKU (optional)"
+        }
+      }
+    },
+    {
+      "name": "sales",
+      "area": "Sales",
+      "description": "Sales invoices in a period: count, total, GST, top customers and latest invoices, plus customer count, estimates and sales returns.",
+      "inputs": {
+        "period": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "this_week",
+            "last_week",
+            "this_month",
+            "last_month",
+            "this_year",
+            "all"
+          ],
+          "description": "Time period (default this_month). this_year = financial year from 1 April."
+        },
+        "customer": {
+          "type": "string",
+          "description": "Part of a customer name (optional)"
+        }
+      }
+    },
+    {
+      "name": "business_report",
+      "area": "Reports",
+      "description": "Month-by-month purchases vs sales for the last 6 months, and GST paid on purchases vs collected on sales in a period.",
+      "inputs": {
+        "period": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "this_week",
+            "last_week",
+            "this_month",
+            "last_month",
+            "this_year",
+            "all"
+          ],
+          "description": "Time period (default this_month). this_year = financial year from 1 April."
+        }
+      }
+    },
+    {
+      "name": "damage_and_returns",
+      "area": "Buying",
+      "description": "Damaged or short goods received from vendors (with whether a credit note was raised for them), purchase credit notes (goods returned to vendors with the reason), vendor debit notes, and stock kept in the damaged hold.",
+      "inputs": {
+        "period": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "this_week",
+            "last_week",
+            "this_month",
+            "last_month",
+            "this_year",
+            "all"
+          ],
+          "description": "Time period (default all). this_year = financial year from 1 April."
+        },
+        "vendor": {
+          "type": "string",
+          "description": "Part of a vendor name (optional)"
+        }
+      }
+    },
+    {
+      "name": "staff_logins",
+      "area": "Staff logins",
+      "description": "Employee logins: name, username, role, which tabs each can open, active or not, last sign-in. Owner / Admin only.",
+      "inputs": {}
+    },
+    {
+      "name": "activity",
+      "area": "Activity",
+      "description": "Activity log: what was done in the ERP and by whom. Owner / Admin see everyone; an employee sees only their own work.",
+      "inputs": {
+        "period": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "this_week",
+            "last_week",
+            "this_month",
+            "last_month",
+            "this_year",
+            "all"
+          ],
+          "description": "Time period (default today). this_year = financial year from 1 April."
+        },
+        "person": {
+          "type": "string",
+          "description": "Only this person (Owner / Admin only, optional)"
+        }
+      }
+    }
+  ],
+  "training_sentences": {
+    "purchase_orders": [
+      "any pending purchase orders",
+      "is there any pending in purchase order",
+      "show open purchase orders",
+      "which purchase orders are not received yet",
+      "pending po",
+      "list of po",
+      "how many purchase orders are open",
+      "orders waiting for delivery",
+      "which orders are still to come",
+      "po status",
+      "did we receive all the purchase orders",
+      "which pos are late",
+      "overdue purchase orders",
+      "purchase orders not delivered",
+      "what orders did we place",
+      "show me the purchase orders",
+      "orders from vendors pending",
+      "is anything pending from the vendor side",
+      "are all orders delivered",
+      "how many orders are partly received",
+      "which supplier has not delivered yet",
+      "goods not yet arrived for order"
+    ],
+    "approvals": [
+      "anything waiting for approval",
+      "did any was in waiting to approval",
+      "what is waiting for my approval",
+      "pending approvals",
+      "is there anything to approve",
+      "any approval pending",
+      "what do i need to approve",
+      "anything waiting for me",
+      "items waiting for approval",
+      "approval list",
+      "anything to verify",
+      "any request waiting",
+      "do i have to approve something",
+      "what needs my sign off",
+      "is anything stuck for approval",
+      "waiting to be approved",
+      "pending for approval",
+      "any pending verification"
+    ],
+    "vendors": [
+      "show vendors",
+      "list all vendors",
+      "how many vendors do we have",
+      "vendor details",
+      "supplier list",
+      "who are our suppliers",
+      "vendor contact number",
+      "phone number of vendor",
+      "gstin of vendor",
+      "vendors waiting for verification",
+      "new vendors added",
+      "which vendors are not verified",
+      "is vendor verified",
+      "any vendor to approve",
+      "vendor named bharat",
+      "find supplier",
+      "tell me about the vendor",
+      "vendor information",
+      "inactive vendors",
+      "latest vendors"
+    ],
+    "quotations": [
+      "show quotations",
+      "latest quotations",
+      "quotations waiting for approval",
+      "any quotes pending",
+      "draft quotations",
+      "which quotation was approved",
+      "rejected quotations",
+      "how many quotations",
+      "quote from vendor",
+      "rfq status",
+      "price quotes received",
+      "any quotation to approve",
+      "quotation list",
+      "converted quotations"
+    ],
+    "purchase_bills": [
+      "how much do we owe vendors",
+      "pending payments to vendors",
+      "outstanding to suppliers",
+      "vendor dues",
+      "unpaid bills",
+      "what is the payable amount",
+      "how much to pay suppliers",
+      "purchases this month",
+      "how much did we buy",
+      "total purchase amount",
+      "purchase bills list",
+      "how much did we spend",
+      "supplier balance",
+      "which vendor do we owe the most",
+      "bills not paid",
+      "how much money is due to vendors",
+      "purchase total last month",
+      "biggest supplier",
+      "supplier payments pending"
+    ],
+    "damage_and_returns": [
+      "which vendor gave damaged goods",
+      "damaged products",
+      "did we receive any damage",
+      "credit notes made",
+      "show credit notes",
+      "goods returned to vendor",
+      "which items were broken",
+      "any defective material",
+      "short supply from vendor",
+      "rejected goods",
+      "which damaged goods have no credit note",
+      "purchase returns",
+      "debit note to vendor",
+      "damaged stock",
+      "faulty items received",
+      "which vendor sent damaged products and did we raise credit note",
+      "any replacement needed",
+      "quality problem in delivery"
+    ],
+    "goods_receipts": [
+      "goods received today",
+      "what came in today",
+      "deliveries this week",
+      "grn list",
+      "did the goods arrive",
+      "material received",
+      "bills waiting for goods receipt",
+      "goods not checked in",
+      "inward this month",
+      "what was delivered",
+      "receipts this month",
+      "any delivery pending to check in",
+      "stock arrived"
+    ],
+    "stock": [
+      "which items are low on stock",
+      "stock of cement",
+      "how much stock do we have",
+      "is bearing available",
+      "inventory status",
+      "what is running out",
+      "items to reorder",
+      "current stock",
+      "quantity in store",
+      "do we have steel",
+      "stock level",
+      "out of stock items",
+      "how many pieces left",
+      "godown stock",
+      "stock in raw material store",
+      "available quantity",
+      "what should we reorder",
+      "shortage of material",
+      "can you check whether we have bearings",
+      "do we have cement",
+      "check if we have steel in stock",
+      "have we got enough material",
+      "is there enough stock"
+    ],
+    "production": [
+      "production this week",
+      "what did we manufacture",
+      "how much did we produce",
+      "production today",
+      "manufacturing journal",
+      "finished goods made",
+      "production cost",
+      "what was made this month",
+      "output of factory",
+      "production report"
+    ],
+    "sales": [
+      "sales this month",
+      "how much did we sell",
+      "sales today",
+      "any sales today",
+      "revenue this month",
+      "top customers",
+      "sales invoices",
+      "who bought the most",
+      "total sales this year",
+      "customer list",
+      "how many customers",
+      "sales report",
+      "estimates given",
+      "sales returns",
+      "how much income",
+      "best customer",
+      "how was business today"
+    ],
+    "business_report": [
+      "gst this month",
+      "how much gst to pay",
+      "tax payable",
+      "compare purchases and sales",
+      "month wise report",
+      "profit",
+      "business trend",
+      "gst collected",
+      "input tax credit",
+      "purchase vs sales",
+      "monthly report"
+    ],
+    "staff_logins": [
+      "show staff logins",
+      "list employees",
+      "who has access",
+      "staff list",
+      "which users can login",
+      "employee logins",
+      "who can open sales",
+      "team members",
+      "when did staff last sign in",
+      "users in the system"
+    ],
+    "activity": [
+      "what happened today",
+      "what did i do today",
+      "activity log",
+      "who did what",
+      "work done today",
+      "recent changes",
+      "what did the staff do",
+      "any updates today",
+      "history of changes",
+      "what was done yesterday",
+      "latest activity"
+    ],
+    "summary": [
+      "business summary",
+      "give me an overview",
+      "how are we doing",
+      "dashboard",
+      "update me",
+      "brief me",
+      "overall status",
+      "how is the business",
+      "quick summary",
+      "what is the status of everything",
+      "tell me everything important"
+    ],
+    "greeting": [
+      "hi",
+      "hello",
+      "hey",
+      "hai",
+      "good morning",
+      "good afternoon",
+      "good evening",
+      "namaste",
+      "vanakkam",
+      "hello there",
+      "hi assistant",
+      "hey buddy"
+    ],
+    "how_are_you": [
+      "how are you",
+      "how are you doing",
+      "how is it going",
+      "are you fine",
+      "how do you do",
+      "whats up",
+      "how have you been"
+    ],
+    "who_are_you": [
+      "who are you",
+      "what are you",
+      "what is your name",
+      "are you a bot",
+      "are you human",
+      "are you chatgpt",
+      "who made you",
+      "are you ai"
+    ],
+    "capabilities": [
+      "what can you do",
+      "help",
+      "what can i ask",
+      "how can you help me",
+      "what do you know",
+      "show me what you can do",
+      "menu",
+      "options",
+      "guide me"
+    ],
+    "thanks": [
+      "thanks",
+      "thank you",
+      "thank you so much",
+      "thanks a lot",
+      "great thanks",
+      "super",
+      "nice",
+      "awesome",
+      "good job",
+      "well done",
+      "perfect",
+      "very helpful"
+    ],
+    "bye": [
+      "bye",
+      "goodbye",
+      "see you",
+      "good night",
+      "talk later",
+      "thats all",
+      "nothing else",
+      "ok bye"
+    ],
+    "affirm": [
+      "yes",
+      "yeah",
+      "yes please",
+      "sure",
+      "ok",
+      "okay",
+      "go ahead",
+      "please do",
+      "tell me",
+      "show me"
+    ],
+    "deny": [
+      "no",
+      "no thanks",
+      "not now",
+      "nope",
+      "no need",
+      "leave it"
+    ],
+    "repeat": [
+      "thats what i already asked",
+      "i already asked you",
+      "i asked you that",
+      "that is what i asked",
+      "answer my question",
+      "you did not understand",
+      "you didnt get it",
+      "thats not what i asked",
+      "wrong answer",
+      "not correct",
+      "i told you already",
+      "again",
+      "repeat",
+      "say again",
+      "come again",
+      "what about my question",
+      "read my question again"
+    ],
+    "more": [
+      "show more",
+      "more details",
+      "tell me more",
+      "give details",
+      "which ones",
+      "list them",
+      "show all",
+      "explain",
+      "full list",
+      "what are they",
+      "details please"
+    ],
+    "joke": [
+      "tell me a joke",
+      "make me laugh",
+      "say something funny",
+      "joke"
+    ],
+    "time_now": [
+      "what time is it",
+      "what is the date today",
+      "today date",
+      "what day is it"
+    ],
+    "howto_purchase_order": [
+      "how do i create a purchase order",
+      "how to raise po",
+      "where do i make a purchase order",
+      "steps to create po",
+      "how to order from vendor"
+    ],
+    "howto_vendor": [
+      "how do i add a vendor",
+      "how to create new vendor",
+      "where to register supplier",
+      "how to approve a vendor",
+      "add new supplier"
+    ],
+    "howto_bill": [
+      "how do i enter a purchase bill",
+      "how to add supplier bill",
+      "where to enter purchase invoice",
+      "how to record purchase"
+    ],
+    "howto_credit_note": [
+      "how do i make a credit note",
+      "how to return goods to vendor",
+      "how to create credit note",
+      "where is credit note"
+    ],
+    "howto_payment": [
+      "how do i pay a vendor",
+      "how to record supplier payment",
+      "where to enter payment",
+      "how to pay supplier bill"
+    ],
+    "howto_receive": [
+      "how do i receive goods",
+      "how to check in delivery",
+      "how to make grn",
+      "where to receive material"
+    ],
+    "howto_sale": [
+      "how do i make a sales invoice",
+      "how to create sale",
+      "how to bill a customer",
+      "where to enter sales",
+      "how to make estimate"
+    ],
+    "howto_production": [
+      "how do i enter production",
+      "how to make manufacturing journal",
+      "how to record production",
+      "where to add production"
+    ],
+    "howto_stock": [
+      "how do i adjust stock",
+      "how to correct stock",
+      "how to move stock between stores",
+      "how to add stock manually"
+    ],
+    "howto_staff": [
+      "how do i add a staff login",
+      "how to create employee login",
+      "how to give access to staff",
+      "how to change staff password"
+    ],
+    "howto_whatsapp": [
+      "how do i connect whatsapp",
+      "how to link whatsapp",
+      "whatsapp qr code",
+      "where is whatsapp settings"
+    ],
+    "howto_reports": [
+      "where are the reports",
+      "how to download report",
+      "how to see ledger",
+      "where is gst report",
+      "how to export to excel"
+    ]
+  },
+  "learned_from_chats": {},
+  "app_guide_answers": {
+    "howto_purchase_order": "To raise a purchase order:\n• Go to **Buying › Purchase Order**\n• Press **Create new quotation** and enter the vendor’s rates\n• Press **Approve** on the quotation, then **Issue PO**\nWhen the goods come, check them in under **Receiving goods**.",
+    "howto_vendor": "To add a vendor:\n• Go to **Buying › Vendors**\n• Press **Create new vendor** and fill in the name, GSTIN, phone and address\n• The Owner / Admin then verifies the vendor before purchase orders can be raised.",
+    "howto_bill": "To enter a supplier’s bill:\n• Go to **Buying › Purchase Bill**\n• Pick the vendor, enter the bill number and date, and add the products with quantity and rate\n• GST is worked out for you – save, and the bill shows what is paid and what is due.",
+    "howto_credit_note": "To make a credit note (goods sent back to the vendor):\n• Go to **Buying › Credit Note**\n• Choose the purchase bill, the items and quantity you are returning, and the reason (e.g. damaged)\n• Save – the stock goes down and the vendor’s due reduces.",
+    "howto_payment": "To pay a vendor:\n• Go to **Buying › Supplier Ledger** (or press **Pay** on a bill in Purchase Bill)\n• Enter the amount, mode (cash, UPI, bank…) and reference\n• The bill’s due amount updates straight away.",
+    "howto_receive": "To check in a delivery:\n• Open **Receiving goods**\n• Pick the supplier’s bill, enter the quantity received, and any damaged or short quantity\n• Choose the store – the stock is updated when you save.",
+    "howto_sale": "To make a sale:\n• Go to **Sales › Sales Entry** – with GST or without GST\n• Pick the customer, add the products and quantity, and save\nFor a price offer use **Sales › Estimation**; for goods coming back use **Sales › Debit Note**.",
+    "howto_production": "To record production:\n• Open **Production**\n• Choose the product made and the quantity – the raw materials used are filled in from its material list\n• Save – raw materials go out of stock and the finished product comes in, with its cost.",
+    "howto_stock": "To correct stock:\n• Open **Stock control**\n• Use **Stock adjustment** to add or remove stock with a reason (Owner / Admin with the PIN)\n• Moving stock between stores is also done there.",
+    "howto_staff": "To add a staff login (Owner / Admin):\n• Go to **Settings › Staff logins**\n• Press **Add login**, enter the name, username and password\n• Tick the tabs that person may open – they will only see those.",
+    "howto_whatsapp": "To link WhatsApp:\n• Go to **Settings › WhatsApp settings**\n• Press **Generate QR**\n• On your phone: WhatsApp › Linked devices › Link a device, and scan the QR.",
+    "howto_reports": "Reports are in the **Reports** tab: purchase and sales ledgers, supplier and customer statements, stock, production, GST and the daily work report. Each one can be downloaded."
+  },
+  "examples": [
+    {
+      "topic": "greeting",
+      "asked_by": "Owner (full access)",
+      "question": "hi",
+      "answer": "Good afternoon, Owner! 👋 How can I help you today?\nYou can ask me things like “any pending purchase orders?”, “anything waiting for approval?” or “sales this month”."
+    },
+    {
+      "topic": "greeting",
+      "asked_by": "Owner (full access)",
+      "question": "what can you do?",
+      "answer": "Hi Owner! 👋 I can answer questions from your live ERP data – you have full access.\nAsk me about Buying, Receiving goods, Production, Stock control, Sales, Reports, Staff logins, Everyone’s activity.\nFor example: “any pending purchase orders?”, “which vendor sent damaged goods?”, “how much stock of cement do we have?”"
+    },
+    {
+      "topic": "small talk",
+      "asked_by": "Owner (full access)",
+      "question": "thank you",
+      "answer": "You’re welcome! 🙂 Anything else I can check for you?"
+    },
+    {
+      "topic": "purchase_orders",
+      "asked_by": "Owner (full access)",
+      "question": "is there anu pendings in purchase order ??",
+      "answer": "Yes – **6 purchase orders** are still pending delivery, worth **₹79,060** in total. 1 of them is partly received.\n\n• **PO/26-27/0001** from Bharat Steel & Alloys Pvt Ltd – ₹57,230\n• **PO/26-27/0002** from Unverified New Traders – ₹10,030 (partly received)\n• **PO/26-27/0003** from Unverified New Traders – ₹8,142\n• **PO/26-27/0004** from shanmugam industries – ₹0\n• **PO/26-27/0005** from SkillStar – ₹0\n• **PO/26-27/0006** from SkillStar – ₹3,658\n\nWhen the goods arrive, check them in under **Receiving goods**."
+    },
+    {
+      "topic": "purchase_orders",
+      "asked_by": "Owner (full access)",
+      "question": "any pending purchase orders?",
+      "answer": "Yes – **6 purchase orders** are still pending delivery, worth **₹79,060** in total. 1 of them is partly received.\n\n• **PO/26-27/0001** from Bharat Steel & Alloys Pvt Ltd – ₹57,230\n• **PO/26-27/0002** from Unverified New Traders – ₹10,030 (partly received)\n• **PO/26-27/0003** from Unverified New Traders – ₹8,142\n• **PO/26-27/0004** from shanmugam industries – ₹0\n• **PO/26-27/0005** from SkillStar – ₹0\n• **PO/26-27/0006** from SkillStar – ₹3,658\n\nWhen the goods arrive, check them in under **Receiving goods**."
+    },
+    {
+      "topic": "purchase_orders",
+      "asked_by": "Owner (full access)",
+      "question": "which POs are late?",
+      "answer": "None of them – no purchase order is past its expected date. (6 orders are still pending, all on time.)"
+    },
+    {
+      "topic": "purchase_orders",
+      "asked_by": "Owner (full access)",
+      "question": "purchse ordr pending",
+      "answer": "**6 purchase orders** are still pending delivery, worth **₹79,060** in total. 1 of them is partly received.\n\n• **PO/26-27/0001** from Bharat Steel & Alloys Pvt Ltd – ₹57,230\n• **PO/26-27/0002** from Unverified New Traders – ₹10,030 (partly received)\n• **PO/26-27/0003** from Unverified New Traders – ₹8,142\n• **PO/26-27/0004** from shanmugam industries – ₹0\n• **PO/26-27/0005** from SkillStar – ₹0\n• **PO/26-27/0006** from SkillStar – ₹3,658\n\nWhen the goods arrive, check them in under **Receiving goods**."
+    },
+    {
+      "topic": "damage_and_returns",
+      "asked_by": "Owner (full access)",
+      "question": "Which vendor has given us the damaged products and which we did in credit note",
+      "answer": "**2 vendors** have given us damaged or short goods:\n• **Bharat Steel & Alloys Pvt Ltd** – rice: 95 PCS damaged (GRN/26-27/0002, 05/12/2026) – **no credit note yet**\n• **Bharat Steel & Alloys Pvt Ltd** – rice: 5 PCS short/rejected (GRN/26-27/0002, 05/12/2026) – **no credit note yet**\n• **Unverified New Traders** – Industrial Copper Wire Coil: 1 KG damaged (GRN/26-27/0001, 05/12/2026)\n2 damaged lines still have no credit note – raise one in **Buying › Credit Note**.\n\nNo credit notes have been made yet.\n\nIn the damaged hold right now: rice 95 PCS, Industrial Copper Wire Coil 1 KG."
+    },
+    {
+      "topic": "damage_and_returns",
+      "asked_by": "Owner (full access)",
+      "question": "which vendors sent damaged goods?",
+      "answer": "**2 vendors** have given us damaged or short goods:\n• **Bharat Steel & Alloys Pvt Ltd** – rice: 95 PCS damaged (GRN/26-27/0002, 05/12/2026) – **no credit note yet**\n• **Bharat Steel & Alloys Pvt Ltd** – rice: 5 PCS short/rejected (GRN/26-27/0002, 05/12/2026) – **no credit note yet**\n• **Unverified New Traders** – Industrial Copper Wire Coil: 1 KG damaged (GRN/26-27/0001, 05/12/2026)\n2 damaged lines still have no credit note – raise one in **Buying › Credit Note**.\n\nIn the damaged hold right now: rice 95 PCS, Industrial Copper Wire Coil 1 KG."
+    },
+    {
+      "topic": "damage_and_returns",
+      "asked_by": "Owner (full access)",
+      "question": "show credit notes this month",
+      "answer": "No credit notes have been made this month."
+    },
+    {
+      "topic": "damage_and_returns",
+      "asked_by": "Owner (full access)",
+      "question": "any short or rejected goods received?",
+      "answer": "Yes – **2 vendors** have given us damaged or short goods:\n• **Bharat Steel & Alloys Pvt Ltd** – rice: 95 PCS damaged (GRN/26-27/0002, 05/12/2026) – **no credit note yet**\n• **Bharat Steel & Alloys Pvt Ltd** – rice: 5 PCS short/rejected (GRN/26-27/0002, 05/12/2026) – **no credit note yet**\n• **Unverified New Traders** – Industrial Copper Wire Coil: 1 KG damaged (GRN/26-27/0001, 05/12/2026)\n2 damaged lines still have no credit note – raise one in **Buying › Credit Note**.\n\nIn the damaged hold right now: rice 95 PCS, Industrial Copper Wire Coil 1 KG."
+    },
+    {
+      "topic": "purchase_bills",
+      "asked_by": "Owner (full access)",
+      "question": "how much do we owe vendors?",
+      "answer": "We owe vendors **₹4,463** in total on credit bills.\n• **Unverified New Traders** – ₹3,423\n• **Precision Spares & Bearings Co** – ₹806\n• **Bharat Steel & Alloys Pvt Ltd** – ₹234\n\nRecord payments in **Buying › Supplier Ledger**."
+    },
+    {
+      "topic": "purchase_bills",
+      "asked_by": "Owner (full access)",
+      "question": "purchases this month",
+      "answer": "This month we bought **₹4,563** across 5 bills (GST ₹692.67).\nBiggest vendors:\n• **Unverified New Traders** – ₹3,423 (1 bill)\n• **Precision Spares & Bearings Co** – ₹806 (2 bills)\n• **Bharat Steel & Alloys Pvt Ltd** – ₹334 (2 bills)\n\nStill to pay on credit bills: **₹4,463**."
+    },
+    {
+      "topic": "purchase_bills",
+      "asked_by": "Owner (full access)",
+      "question": "how much did we spend last month",
+      "answer": "No purchase bills last month."
+    },
+    {
+      "topic": "quotations",
+      "asked_by": "Owner (full access)",
+      "question": "quotations waiting for approval",
+      "answer": "No quotations are waiting for approval."
+    },
+    {
+      "topic": "quotations",
+      "asked_by": "Owner (full access)",
+      "question": "show latest quotations",
+      "answer": "You have **6 converted** quotations. The latest:\n• **QT/26-27/0006** from SkillStar – ₹0, converted (08/12/2026)\n• **QT/26-27/0005** from SkillStar – ₹3,658, converted (08/12/2026)\n• **QT/26-27/0004** from shanmugam industries – ₹0, converted (07/12/2026)\n• **QT/26-27/0003** from Unverified New Traders – ₹8,142, converted (03/12/2026)\n• **QT/26-27/0002** from Unverified New Traders – ₹10,030, converted (03/12/2026)"
+    },
+    {
+      "topic": "vendors",
+      "asked_by": "Owner (full access)",
+      "question": "vendors waiting for verification",
+      "answer": "All 6 vendors are verified – nothing is waiting for approval."
+    },
+    {
+      "topic": "vendors",
+      "asked_by": "Owner (full access)",
+      "question": "vendor named Bharat",
+      "answer": "Here’s the vendor:\n• **Bharat Steel & Alloys Pvt Ltd** (VEND-001) · +91-9820011122 · GSTIN 27AABCU9603R1ZM"
+    },
+    {
+      "topic": "vendors",
+      "asked_by": "Owner (full access)",
+      "question": "list all vendors",
+      "answer": "You have **6 vendors** (6 active). The latest ones:\n• **rokea** (VEND-006) · 9865743706\n• **shanmugam industries** (VEND-005) · 6369590234 · GSTIN 33AABCU9355J1Z1\n• **SkillStar** (VEND-004) · 8778628826 · GSTIN 33AAACH7409R1Z8\n• **Unverified New Traders** (VEND-003) · +91-9811133344\n• **Precision Spares & Bearings Co** (VEND-002) · +91-9845022233 · GSTIN 29AABCU9603R1ZI\n• **Bharat Steel & Alloys Pvt Ltd** (VEND-001) · +91-9820011122 · GSTIN 27AABCU9603R1ZM"
+    },
+    {
+      "topic": "goods_receipts",
+      "asked_by": "Owner (full access)",
+      "question": "goods received this week",
+      "answer": "No goods were received this week."
+    },
+    {
+      "topic": "goods_receipts",
+      "asked_by": "Owner (full access)",
+      "question": "any bills pending for goods receipt?",
+      "answer": "Yes – no bills are waiting for goods, and **6 purchase orders** are still to be delivered."
+    },
+    {
+      "topic": "stock",
+      "asked_by": "Owner (full access)",
+      "question": "which items are low on stock?",
+      "answer": "**5 items** are running low (below the reorder level):\n• **Cold Rolled Steel Sheet (2mm)** – 0 KG left (reorder at 200)\n• **SKF 6205 Ball Bearing** – 0 PCS left (reorder at 20)\n• **Industrial Copper Wire Coil** – 0.62 KG left (reorder at 50)\n• **Heavy Duty Stator Housing** – 2 PCS left (reorder at 15)\n• **Hydraulic Seal Kit M16** – 5 SET left (reorder at 10)\n\nYou can raise a purchase order for these in **Buying**."
+    },
+    {
+      "topic": "stock",
+      "asked_by": "Owner (full access)",
+      "question": "do we have stock of bearing",
+      "answer": "No – we have **no SKF 6205 Ball Bearing** in stock – that’s below the reorder level of 20, time to reorder."
+    },
+    {
+      "topic": "stock",
+      "asked_by": "Owner (full access)",
+      "question": "how much copper wire is available",
+      "answer": "We have **no Copper** in stock.\nWe have **0.62 KG** of **Industrial Copper Wire Coil** – that’s below the reorder level of 50, time to reorder.\n• Damaged hold: 1\n• Raw material store: 0.62"
+    },
+    {
+      "topic": "production",
+      "asked_by": "Owner (full access)",
+      "question": "production this week",
+      "answer": "Nothing was produced this week."
+    },
+    {
+      "topic": "production",
+      "asked_by": "Owner (full access)",
+      "question": "what did we manufacture this month",
+      "answer": "This month there were **55 actions**.\nBy person: Unknown (15), gokul (12), Gokul TIBDE (12), shanmugam (9), Gokul (7).\nLatest:\n• 10:49 – Gokul TIBDE: Gokul TIBDE (Owner) approved vendor rokea – VAR/26-27/0003. Vendor is now ACTIVE.\n• 10:48 – gokul: Login “anand” made for anand (Purchase Manager) – tabs: Buying, Receiving goods, Production, Stock control.\n• 10:43 – gokul: PO PO/26-27/0006 issued against approved quotation QT/26-27/0005.\n• 10:43 – gokul: PO PO/26-27/0005 issued against approved quotation QT/26-27/0006.\n• 10:43 – gokul: Quotation QT/26-27/0005 approved by Purchase Head.\n• 10:43 – gokul: Quotation QT/26-27/0006 approved by Purchase Head.\n\nThis month we made **606 PCS of Soap box** in 6 production bills, costing **₹798.86**."
+    },
+    {
+      "topic": "sales",
+      "asked_by": "Owner (full access)",
+      "question": "sales this month",
+      "answer": "This month we sold **₹325** from 1 invoice (GST ₹49.5).\n• **SI/26-27/0001** – Sukesh, ₹325 (05/12/2026)"
+    },
+    {
+      "topic": "sales",
+      "asked_by": "Owner (full access)",
+      "question": "any sales today?",
+      "answer": "No – no sales today yet."
+    },
+    {
+      "topic": "sales",
+      "asked_by": "Owner (full access)",
+      "question": "top customers this year",
+      "answer": "You have **1 customer**.\nTop customers this financial year:\n• **Sukesh** – ₹325 (1 invoice)"
+    },
+    {
+      "topic": "business_report",
+      "asked_by": "Owner (full access)",
+      "question": "GST this month",
+      "answer": "For GST this month: we paid **₹692.67** on purchases and collected **₹49.5** on sales, so we have a **credit of ₹643.17**."
+    },
+    {
+      "topic": "business_report",
+      "asked_by": "Owner (full access)",
+      "question": "compare purchases vs sales",
+      "answer": "This month we bought **₹4,563** across 5 bills (GST ₹692.67).\nBiggest vendors:\n• **Unverified New Traders** – ₹3,423 (1 bill)\n• **Precision Spares & Bearings Co** – ₹806 (2 bills)\n• **Bharat Steel & Alloys Pvt Ltd** – ₹334 (2 bills)\n\nStill to pay on credit bills: **₹4,463**.\n\nThis month we sold **₹325** from 1 invoice (GST ₹49.5).\n• **SI/26-27/0001** – Sukesh, ₹325 (05/12/2026)\n\nHere’s how buying and selling compare over the last 6 months:\n• Jul 2026: bought ₹0, sold ₹0\n• Aug 2026: bought ₹0, sold ₹0\n• Sept 2026: bought ₹0, sold ₹0\n• Oct 2026: bought ₹0, sold ₹0\n• Nov 2026: bought ₹0, sold ₹0\n• Dec 2026: bought ₹4,563, sold ₹325\n\nFor GST this month: we paid **₹692.67** on purchases and collected **₹49.5** on sales, so we have a **credit of ₹643.17**."
+    },
+    {
+      "topic": "staff_logins",
+      "asked_by": "Owner (full access)",
+      "question": "show staff logins",
+      "answer": "There is **1 staff login** (1 active):\n• **anand** (@anand), Purchase Manager · can open Buying, Receiving goods, Production, Stock control · never signed in"
+    },
+    {
+      "topic": "activity",
+      "asked_by": "Owner (full access)",
+      "question": "what happened today?",
+      "answer": "Today there was **1 action**.\nLatest:\n• 10:49 – Gokul TIBDE: Gokul TIBDE (Owner) approved vendor rokea – VAR/26-27/0003. Vendor is now ACTIVE."
+    },
+    {
+      "topic": "summary",
+      "asked_by": "Owner (full access)",
+      "question": "business summary",
+      "answer": "This month we sold **₹325** from 1 invoice (GST ₹49.5).\n• **SI/26-27/0001** – Sukesh, ₹325 (05/12/2026)\n\nThis month we bought **₹4,563** across 5 bills (GST ₹692.67).\nBiggest vendors:\n• **Unverified New Traders** – ₹3,423 (1 bill)\n• **Precision Spares & Bearings Co** – ₹806 (2 bills)\n• **Bharat Steel & Alloys Pvt Ltd** – ₹334 (2 bills)\n\nStill to pay on credit bills: **₹4,463**.\n\n**5 items** are running low (below the reorder level):\n• **Cold Rolled Steel Sheet (2mm)** – 0 KG left (reorder at 200)\n• **SKF 6205 Ball Bearing** – 0 PCS left (reorder at 20)\n• **Industrial Copper Wire Coil** – 0.62 KG left (reorder at 50)\n• **Heavy Duty Stator Housing** – 2 PCS left (reorder at 15)\n• **Hydraulic Seal Kit M16** – 5 SET left (reorder at 10)\n\nYou can raise a purchase order for these in **Buying**.\n\nThis month we made **606 PCS of Soap box** in 6 production bills, costing **₹798.86**."
+    },
+    {
+      "topic": "not understood",
+      "asked_by": "Owner (full access)",
+      "question": "banana",
+      "answer": "Hmm, I didn’t quite get that. 🤔 I can help with Buying, Receiving goods, Production, Stock control, Sales, Reports, Staff logins, Everyone’s activity – or with how to do something in the app.\nTry for example “anything waiting for approval?”, “any pending purchase orders?” or “how do I add a vendor?” – if you ask again in other words, I’ll learn what you meant."
+    },
+    {
+      "topic": "approvals",
+      "asked_by": "Owner (full access)",
+      "question": "Did any was in wating to apporval",
+      "answer": "No – nothing is waiting for approval right now. 👍 All 6 vendors are verified and no quotations are waiting to be approved."
+    },
+    {
+      "topic": "approvals",
+      "asked_by": "Owner (full access)",
+      "question": "anything waiting for my approval?",
+      "answer": "No – nothing is waiting for approval right now. 👍 All 6 vendors are verified and no quotations are waiting to be approved."
+    },
+    {
+      "topic": "conversation",
+      "asked_by": "Owner (full access)",
+      "question": "how are you",
+      "answer": "I’m doing great, thanks for asking, Owner! 😊 What would you like to check today?"
+    },
+    {
+      "topic": "conversation",
+      "asked_by": "Owner (full access)",
+      "question": "who are you",
+      "answer": "I’m your **ERP Assistant** 🤖 – built right into this app. I read your live ERP data (only what your login may see) and answer in plain words. I’m not ChatGPT, but I know this ERP inside out – and I keep learning from our chats. Ask me about orders, vendors, stock, sales, production, GST, or how to do something in the app."
+    },
+    {
+      "topic": "app guide",
+      "asked_by": "Owner (full access)",
+      "question": "how do i create a purchase order",
+      "answer": "To raise a purchase order:\n• Go to **Buying › Purchase Order**\n• Press **Create new quotation** and enter the vendor’s rates\n• Press **Approve** on the quotation, then **Issue PO**\nWhen the goods come, check them in under **Receiving goods**."
+    },
+    {
+      "topic": "app guide",
+      "asked_by": "Owner (full access)",
+      "question": "how to return damaged goods to vendor",
+      "answer": "To make a credit note (goods sent back to the vendor):\n• Go to **Buying › Credit Note**\n• Choose the purchase bill, the items and quantity you are returning, and the reason (e.g. damaged)\n• Save – the stock goes down and the vendor’s due reduces."
+    },
+    {
+      "topic": "app guide",
+      "asked_by": "Owner (full access)",
+      "question": "how do i add a staff login",
+      "answer": "To add a staff login (Owner / Admin):\n• Go to **Settings › Staff logins**\n• Press **Add login**, enter the name, username and password\n• Tick the tabs that person may open – they will only see those."
+    },
+    {
+      "topic": "stock",
+      "asked_by": "Owner (full access)",
+      "question": "can you check whether we have bearings",
+      "answer": "No – we have **no SKF 6205 Ball Bearing** in stock – that’s below the reorder level of 20, time to reorder."
+    },
+    {
+      "topic": "purchase_orders",
+      "asked_by": "Purchase Manager with tabs: Buying, Receiving goods, Your own activity",
+      "question": "any pending purchase orders?",
+      "answer": "Yes – **6 purchase orders** are still pending delivery, worth **₹79,060** in total. 1 of them is partly received.\n\n• **PO/26-27/0001** from Bharat Steel & Alloys Pvt Ltd – ₹57,230\n• **PO/26-27/0002** from Unverified New Traders – ₹10,030 (partly received)\n• **PO/26-27/0003** from Unverified New Traders – ₹8,142\n• **PO/26-27/0004** from shanmugam industries – ₹0\n• **PO/26-27/0005** from SkillStar – ₹0\n• **PO/26-27/0006** from SkillStar – ₹3,658\n\nWhen the goods arrive, check them in under **Receiving goods**."
+    },
+    {
+      "topic": "access refused",
+      "asked_by": "Purchase Manager with tabs: Buying, Receiving goods, Your own activity",
+      "question": "sales this month",
+      "answer": "Sorry, your login doesn’t include **Sales**, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+    },
+    {
+      "topic": "access refused",
+      "asked_by": "Purchase Manager with tabs: Buying, Receiving goods, Your own activity",
+      "question": "show staff logins",
+      "answer": "Sorry, your login doesn’t include **Staff logins**, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+    },
+    {
+      "topic": "sales",
+      "asked_by": "Manager with tabs: Sales, Your own activity",
+      "question": "sales this month",
+      "answer": "This month we sold **₹325** from 1 invoice (GST ₹49.5).\n• **SI/26-27/0001** – Sukesh, ₹325 (05/12/2026)"
+    },
+    {
+      "topic": "access refused",
+      "asked_by": "Manager with tabs: Sales, Your own activity",
+      "question": "how much do we owe vendors?",
+      "answer": "Sorry, your login doesn’t include **Buying**, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+    },
+    {
+      "topic": "access refused",
+      "asked_by": "Manager with tabs: Sales, Your own activity",
+      "question": "which vendor sent damaged goods",
+      "answer": "Sorry, your login doesn’t include **Buying**, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+    },
+    {
+      "topic": "activity",
+      "asked_by": "Manager with tabs: Sales, Your own activity",
+      "question": "what did I do today?",
+      "answer": "No work has been recorded today by Sales Staff."
+    }
+  ]
+}

@@ -12,7 +12,7 @@ import { logAudit, nextSeq, withTx } from './workflow.js';
 
 export const ROLES = ['PURCHASE_MANAGER', 'MANAGER', 'ADMIN', 'OWNER'] as const;
 /** Who may approve or reject a vendor raised by the Purchase Manager */
-export const APPROVER_ROLES = ['OWNER', 'MANAGER', 'ADMIN'] as const;
+export const APPROVER_ROLES = ['OWNER'] as const;
 export type Role = (typeof ROLES)[number];
 export type Actor = { role: Role; name: string };
 
@@ -234,7 +234,7 @@ function parseRequest(r: any) {
 
 /** Step 1 – Purchase Manager submits the registration. The vendor cannot be used until approved AND sent. */
 export function registerVendor(db: Db, actor: Actor | null, input: VendorInput) {
-  const who = requireRole(actor, ['PURCHASE_MANAGER'], 'register a vendor');
+  const who = requireRole(actor, ['PURCHASE_MANAGER', 'OWNER'], 'register a vendor'); // Owner has full access
   const d = validateDetails(input);
   return withTx(db, () => {
     const code = d.code ?? nextVendorCode(db);
@@ -256,7 +256,7 @@ export function registerVendor(db: Db, actor: Actor | null, input: VendorInput) 
 
 /** Rejected vendors can be corrected and sent for approval again (a new request number is created). */
 export function resubmitVendor(db: Db, actor: Actor | null, vendorId: number, input: VendorInput) {
-  const who = requireRole(actor, ['PURCHASE_MANAGER'], 'resubmit a vendor');
+  const who = requireRole(actor, ['PURCHASE_MANAGER', 'OWNER'], 'resubmit a vendor');
   const d = validateDetails(input);
   return withTx(db, () => {
     const v = getVendorRow(db, vendorId);
@@ -273,7 +273,7 @@ export function resubmitVendor(db: Db, actor: Actor | null, vendorId: number, in
   });
 }
 
-/** Step 2 – Owner / Manager officially approves (all checks confirmed) or rejects (reason required). */
+/** Step 2 – Owner officially approves (all checks confirmed) or rejects (reason required). */
 export function decideVendor(
   db: Db,
   actor: Actor | null,
@@ -287,9 +287,7 @@ export function decideVendor(
     if (v.status !== 'PENDING_APPROVAL' || !req || req.status !== 'PENDING') {
       throw new AppError(400, 'INVALID_STATUS', `This vendor is not waiting for approval (status: ${v.status}).`);
     }
-    if (req.requested_by.trim().toLowerCase() === who.name.trim().toLowerCase()) {
-      throw new AppError(403, 'SELF_APPROVAL', 'You submitted this vendor – a different person must approve or reject it.');
-    }
+    // The Owner portal has full access, including deciding on a vendor the Owner submitted.
     const remarks = clean(input.remarks);
     const checklist: Record<string, boolean> = {};
     for (const item of CHECKLIST_ITEMS) checklist[item.key] = !!input.checklist?.[item.key];

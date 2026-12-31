@@ -1,5 +1,5 @@
 import type { Db, ProductCategory, StoreLocation } from './db.js';
-import { currentActor } from './context.js';
+import { currentActor, currentRole } from './context.js';
 import { AppError, calcLineTotals, fyLabel, round2, todayISO, validateGstin } from './validators.js';
 
 export const COMPANY_STATE_CODE = '27'; // Maharashtra default plant state
@@ -32,8 +32,8 @@ export function nextSeqFor(db: Db, table: string, prefix: string, date = todayIS
 }
 
 export function logAudit(db: Db, stage: string, action: string, entityType: string, entityId: number, summary: string) {
-  db.prepare(`INSERT INTO audit_logs (stage, action, entity_type, entity_id, summary, done_by) VALUES (?, ?, ?, ?, ?, ?)`).run(
-    stage, action, entityType, entityId, summary, currentActor(),
+  db.prepare(`INSERT INTO audit_logs (stage, action, entity_type, entity_id, summary, done_by, done_role) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+    stage, action, entityType, entityId, summary, currentActor(), currentRole(),
   );
 }
 
@@ -98,6 +98,8 @@ export function createQuotation(
     delivery_days?: number;
     notes?: string;
     invoice_type?: 'CASH' | 'CREDIT' | 'BANK_TRANSFER' | 'MULTIPLE';
+    /** Credit period in days (Credit invoices only) */
+    credit_days?: number | null;
     lines: Array<{ product_id: number; qty: number; unit_rate?: number; gst_rate?: number }>;
   },
 ) {
@@ -110,10 +112,11 @@ export function createQuotation(
 
     const qRes = db
       .prepare(
-        `INSERT INTO quotations (number, vendor_id, quote_ref, date, valid_until, delivery_days, status, notes, total_amount, invoice_type)
-         VALUES (?, ?, ?, ?, ?, ?, 'DRAFT', ?, 0, ?)`,
+        `INSERT INTO quotations (number, vendor_id, quote_ref, date, valid_until, delivery_days, status, notes, total_amount, invoice_type, credit_days)
+         VALUES (?, ?, ?, ?, ?, ?, 'DRAFT', ?, 0, ?, ?)`,
       )
-      .run(number, vendor.id, (input.quote_ref ?? '').trim(), date, input.valid_until ?? null, input.delivery_days ?? 7, input.notes ?? null, input.invoice_type ?? 'CREDIT');
+      .run(number, vendor.id, (input.quote_ref ?? '').trim(), date, input.valid_until ?? null, input.delivery_days ?? 7, input.notes ?? null, input.invoice_type ?? 'CREDIT',
+        (input.invoice_type ?? 'CREDIT') === 'CREDIT' ? input.credit_days ?? null : null);
     const qId = Number(qRes.lastInsertRowid);
 
     let total = 0;

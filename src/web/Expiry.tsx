@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarClock, Search } from 'lucide-react';
 import { api } from './api';
+import { expiryText } from '../shared/expiryMonth';
 
 /**
  * Shortest expiry – stock that expires soonest first (from the purchase bills' batch + expiry).
@@ -54,7 +55,7 @@ export function useExpiry(refreshKey: unknown | null) {
 }
 
 /** Purchase › Buying › Shortest Expiry: every product in stock, soonest expiry first, expandable to all its batches. */
-export function ShortestExpiry({ refreshKey, code = '1F' }: { refreshKey?: unknown; code?: string }) {
+export function ShortestExpiry({ refreshKey }: { refreshKey?: unknown }) {
   const data = useExpiry(refreshKey ?? 0);
   const [filter, setFilter] = useState<ExpiryLevel | ''>('');
   const [q, setQ] = useState('');
@@ -67,7 +68,6 @@ export function ShortestExpiry({ refreshKey, code = '1F' }: { refreshKey?: unkno
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50 sm:px-5">
         <div>
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            <span className="rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">{code}</span>
             Shortest expiry
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Products in stock, the one that expires soonest first – from the batch and expiry typed on each purchase bill.</p>
@@ -132,7 +132,7 @@ export function ShortestExpiry({ refreshKey, code = '1F' }: { refreshKey?: unkno
                               <div className="font-mono text-xs text-slate-500 dark:text-slate-400">{p.sku}</div>
                             </td>
                             <td className="py-2.5 pr-3">
-                              <div className="flex items-center gap-2"><ExpiryChip level={s.level} /><span className="font-semibold tabular-nums">{dmy(s.expiry_date)}</span></div>
+                              <div className="flex items-center gap-2"><ExpiryChip level={s.level} /><span className="font-semibold tabular-nums">{expiryText(s.expiry_date)}</span></div>
                               <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{daysText(s.days_left)}</div>
                             </td>
                             <td className="py-2.5 pr-3 font-mono text-xs">{s.batch_no || 'No batch'}</td>
@@ -151,7 +151,7 @@ export function ShortestExpiry({ refreshKey, code = '1F' }: { refreshKey?: unkno
                           {isOpen && p.batches.map((b: any, i: number) => (
                             <tr key={`${p.product_id}-${b.batch_no}-${i}`} className={`border-b-2 border-white text-xs dark:border-slate-900 ${levelOf(b.level).row}`}>
                               <td className={`py-1.5 pl-8 pr-3 ${levelOf(b.level).accent}`}>{i + 1}.</td>
-                              <td className="py-1.5 pr-3"><span className="flex items-center gap-2"><ExpiryChip level={b.level} />{dmy(b.expiry_date)} · {daysText(b.days_left)}</span></td>
+                              <td className="py-1.5 pr-3"><span className="flex items-center gap-2"><ExpiryChip level={b.level} />{expiryText(b.expiry_date)} · {daysText(b.days_left)}</span></td>
                               <td className="py-1.5 pr-3 font-mono">{b.batch_no || 'No batch'}</td>
                               <td className="py-1.5 pr-3 text-right tabular-nums">{qtyFmt(b.qty_left)} {p.unit}</td>
                               <td className="py-1.5 pr-3" colSpan={3}>{b.vendor_name} · {b.entry_number}</td>
@@ -180,7 +180,7 @@ export function ExpiryHint({ info, unit }: { info?: any; unit?: string }) {
       title={`${info.batches.length} batch${info.batches.length === 1 ? '' : 'es'} in stock with an expiry date`}>
       <CalendarClock className="h-3 w-3 shrink-0 text-slate-500" />
       <span className="truncate text-slate-700 dark:text-slate-300">
-        In stock: shortest exp <strong>{dmy(s.expiry_date)}</strong> ({daysText(s.days_left)}) · {s.batch_no ? `batch ${s.batch_no}` : 'no batch'} · {qtyFmt(s.qty_left)} {unit ?? ''}
+        In stock: shortest exp <strong>{expiryText(s.expiry_date)}</strong> ({daysText(s.days_left)}) · {s.batch_no ? `batch ${s.batch_no}` : 'no batch'} · {qtyFmt(s.qty_left)} {unit ?? ''}
       </span>
     </div>
   );

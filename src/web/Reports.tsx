@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Printer, Radio, Search } from 'lucide-react';
-import { api } from './api';
+import { api, withAuth } from './api';
+import { KeyboardSelect } from './KeyboardSelect';
 
 const todayLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const rupees = (n: number | null | undefined) =>
   n == null ? '' : `₹${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const longDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const sectionName = (s: string) => s.replace(/^\S+\s/, ''); // "1B Quotations" → "Quotations"
-const sectionCode = (s: string) => (/^(\d+[A-Z]?)\s/.exec(s)?.[1] ?? '');
 const LIVE_EVERY_MS = 5000;
 
 type Report = {
@@ -88,18 +87,29 @@ export function DailyReport() {
           {days.length > 0 && (
             <label className="block">
               <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Days with work</span>
-              <select className={ctl} value={days.some((d) => d.date === date) ? date : ''} onChange={(e) => e.target.value && setDate(e.target.value)}>
-                <option value="">Choose…</option>
-                {days.map((d) => <option key={d.date} value={d.date}>{d.date} ({d.count})</option>)}
-              </select>
+              <KeyboardSelect
+                className={ctl}
+                ariaLabel="Days with work"
+                placeholder="Choose…"
+                value={days.some((d) => d.date === date) ? date : ''}
+                onChange={(v) => v && setDate(v)}
+                options={days.map((d) => ({ value: d.date, label: `${d.date} (${d.count})` }))}
+              />
             </label>
           )}
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Section</span>
-            <select className={ctl} value={section} onChange={(e) => setSection(e.target.value)}>
-              <option value="">All sections</option>
-              {rep?.sections.map((s) => <option key={s.section} value={s.section}>{sectionCode(s.section)} {sectionName(s.section)} ({s.count})</option>)}
-            </select>
+            <KeyboardSelect
+              className={ctl}
+              ariaLabel="Section"
+              placeholder="All sections"
+              value={section}
+              onChange={setSection}
+              options={[
+                { value: '', label: 'All sections' },
+                ...(rep?.sections ?? []).map((s) => ({ value: s.section, label: `${s.section} (${s.count})` })),
+              ]}
+            />
           </label>
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Search</span>
@@ -123,7 +133,7 @@ export function DailyReport() {
           ) : (
             <span className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400"><Radio className="h-4 w-4" /> Past day – not live</span>
           )}
-          <a href={`/api/reports/daily.csv?date=${date}`} download className={btn} title="Download this day as a file that opens in Excel">
+          <a href={withAuth(`/api/reports/daily.csv?date=${date}`)} download className={btn} title="Download this day as a file that opens in Excel">
             <Download className="h-4 w-4" /> Download Excel
           </a>
           <button type="button" onClick={() => window.print()} className={btn} title="Print, or choose “Save as PDF” in the print window">
@@ -180,8 +190,7 @@ export function DailyReport() {
                     <tr key={s.section} className="border-b border-slate-100 dark:border-slate-800">
                       <td className="py-1.5 pr-3">
                         <button type="button" onClick={() => setSection(section === s.section ? '' : s.section)} className="text-left hover:underline print:no-underline">
-                          <span className="mr-1.5 rounded border border-slate-300 dark:border-slate-700 px-1 font-mono text-[11px] text-slate-600 dark:text-slate-400">{sectionCode(s.section)}</span>
-                          {sectionName(s.section)}
+                          {s.section}
                         </button>
                       </td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{s.count}</td>
@@ -210,8 +219,7 @@ export function DailyReport() {
           {grouped.map(([sec, items]) => (
             <section key={sec} className="break-inside-avoid">
               <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <span className="rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">{sectionCode(sec)}</span>
-                {sectionName(sec)}
+                {sec}
                 <span className="font-normal text-slate-500 dark:text-slate-400">· {items.length} {items.length === 1 ? 'activity' : 'activities'}</span>
               </h3>
               <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
@@ -246,7 +254,7 @@ export function DailyReport() {
           ))}
         </div>
         <footer className="border-t border-slate-200 dark:border-slate-800 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
-          Amount is counted once, when a document is created or issued (quotation, purchase order, purchase bill, debit note).
+          Amount is counted once, when a document is created or issued (quotation, purchase order, purchase bill, credit note).
           “Done by” is the name typed in the app; work recorded before this report was added has no name.
         </footer>
       </article>

@@ -13,7 +13,7 @@ describe('4-Stage ERP Purchase & Production Workflow', () => {
     // Unverified vendor (id=3) cannot have a quotation approved
     const badQuote = await request(app)
       .post('/api/quotations')
-      .send({ vendor_id: 3, quote_ref: 'Q-UNVER', lines: [{ product_id: 1, qty: 10, unit_rate: 80 }] })
+      .send({ vendor_id: 3, quote_ref: 'Q-UNVER', credit_days: 30, lines: [{ product_id: 1, qty: 10, unit_rate: 80 }] })
       .expect(201);
     await request(app)
       .post(`/api/quotations/${badQuote.body.id}/approve`)

@@ -20,40 +20,46 @@ import {
   ShoppingCart,
   Pencil,
   FilePlus2,
+  LogIn,
+  ArrowLeft,
+  ChevronRight,
+  Settings as SettingsIcon,
 } from 'lucide-react';
 
-import { ROLE_LABEL, api, getRole, getRoleName } from './api';
-import { RoleSwitcher } from './RoleSwitcher';
-import { ModuleSwitcher, getModule, setModuleStored, type ModuleId } from './ModuleSwitcher';
-import { BuyingBills, GstReport, NextStep, PROD_STEPS, type ProdTab } from './ProductionModule';
+import { ROLE_LABEL, api, getRole, getRoleName, isAdmin, isOwner, needsPin, type AuthStatus } from './api';
+import { RoleSwitcher, SignInForm } from './RoleSwitcher';
+import { ACCESS_TAB_IDS } from '../shared/access';
+import { ExpiryAlertHost } from './ExpiryAlert';
+import { AssistantWidget } from './AssistantWidget';
+import { NotificationBell } from './NotificationBell';
 import { ProductCostCompare, useProductCosts } from './CostLevels';
 import {
   BUY_SECTIONS, BuyNext, BuySubNav, DebitNoteView, PurchaseBills, PurchaseOrderView, PurchaseReturns, SupplierLedger, type BuySection,
 } from './PurchaseBook';
 import { CurrentStock } from './Stock';
 import { useTheme } from './theme';
+import { SettingsPage, settingsSectionInfo, type SettingsSection } from './Settings';
 import { ApprovalFormModal, VendorRegistration } from './VendorOnboarding';
 import { QuotationFormModal } from './QuotationForm';
 import { INVOICE_TYPES, PurchaseEntryModal, PurchaseEntryView, invoiceTypeLabel } from './PurchaseEntry';
-import { DailyReport } from './Reports';
-import { StockAdjustRegister } from './StockAdjust';
+import { ReportsHub } from './ReportsHub';
 import { ShortestExpiry, useExpiry } from './Expiry';
+import { ManufacturingModule } from './Manufacturing';
 import { SalesEntryModal, SalesInvoiceView, type SalePreset } from './Sales';
 import { SalesModule } from './SalesBook';
 import { GrnView, ReceiveGoods } from './ReceiveGoods';
+import { KeyboardSelect } from './KeyboardSelect';
+import { topModal } from './arrowNav';
+import { backButton, hasEscLayer } from './escBack';
 
-type StageTab = 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'sales' | 'reports';
+type StageTab = 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'sales' | 'reports' | 'settings';
 
 export default function App() {
   const [tab, setTab] = useState<StageTab>('stage1');
-  const [module, setModule] = useState<ModuleId>(getModule());
-  const changeModule = (m: ModuleId) => { setModuleStored(m); setModule(m); setError(null); setNotice(null); };
-  const [prodTab, setProdTab] = useState<ProdTab>(() => {
-    const t = sessionStorage.getItem('erp.prodTab');
-    return PROD_STEPS.some((s) => s.id === t) ? (t as ProdTab) : 'p_buying';
-  });
-  const goProd = (t: ProdTab) => { sessionStorage.setItem('erp.prodTab', t); setProdTab(t); setError(null); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  // the separate "Production" module was removed – forget the old choice
+  useEffect(() => { localStorage.removeItem('erp.module'); sessionStorage.removeItem('erp.prodTab'); }, []);
   const { theme, toggle: toggleTheme } = useTheme();
+  const [settingsSec, setSettingsSec] = useState<SettingsSection | null>(null); // page open inside the Settings tab
   const [openVendorId, setOpenVendorId] = useState<number | null>(null);
   const [openQuotationId, setOpenQuotationId] = useState<number | null>(null);
   const [showPurchaseEntry, setShowPurchaseEntry] = useState(false);
@@ -70,7 +76,20 @@ export default function App() {
   const [openSalesInvoiceId, setOpenSalesInvoiceId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [, setRoleTick] = useState(0); // re-draw after the role is switched
+  const [roleTick, setRoleTick] = useState(0); // re-draw after the role is switched
+  // Owner-only portal auth status
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
+  async function loadAuth() {
+    try {
+      const a: AuthStatus = await api('/api/auth/status');
+      setAuth(a);
+    } catch { /* keep what we had */ }
+  }
+  useEffect(() => { loadAuth(); }, [roleTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadAuth(); }, 60000);
+    return () => clearInterval(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const role = getRole();
 
   const [overview, setOverview] = useState<any>(null);
@@ -82,29 +101,25 @@ export default function App() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [balances, setBalances] = useState<any[]>([]);
   const [ledger, setLedger] = useState<any[]>([]);
-  const [lines, setLines] = useState<any[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
   const [reallocations, setReallocations] = useState<any[]>([]);
   const [returns, setReturns] = useState<any[]>([]);
   const [dataTick, setDataTick] = useState(0); // goes up every time the data is reloaded
 
-  // Buying tab sections: Vendors → Purchase Order → Purchase Bill → Purchase Return → Supplier Ledger
-  const [buySec, setBuySec] = useState<BuySection>(() => {
-    const s = sessionStorage.getItem('erp.buySec');
-    return BUY_SECTIONS.some((x) => x.id === s) ? (s as BuySection) : 'vendors';
-  });
-  const goBuy = (s: BuySection) => { sessionStorage.setItem('erp.buySec', s); setBuySec(s); setError(null); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  // Always start strictly on Buying → Vendors
+  const [buySec, setBuySec] = useState<BuySection>('vendors');
+  const goBuy = (s: BuySection) => { setBuySec(s); setError(null); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const [presetReturnEntry, setPresetReturnEntry] = useState<number | null>(null);
   const [presetPay, setPresetPay] = useState<{ vendorId: number; entryId: number } | null>(null);
   const [viewReturnId, setViewReturnId] = useState<number | null>(null);
   const [viewPoId, setViewPoId] = useState<number | null>(null);
-  // Product buying cost levels (best / better / average / high) – loaded on Purchase › Buying › 1C Purchase Bill
-  const expiryInfo = useExpiry(module === 'purchase' && tab === 'stage1' ? dataTick : null);
-  const productCosts = useProductCosts(module === 'purchase' && tab === 'stage1' && buySec === 'bills' ? dataTick : null);
+  // Product buying cost levels (best / better / average / high) – loaded on Buying › Purchase Bill
+  const expiryInfo = useExpiry(tab === 'stage1' ? dataTick : null);
+  const productCosts = useProductCosts(tab === 'stage1' && buySec === 'bills' ? dataTick : null);
 
   async function refresh() {
+    loadAuth();
     try {
-      const [ov, v, pr, q, po, g, inv, bal, led, ln, mo, re, ret, pe, cu, si] = await Promise.all([
+      const [ov, v, pr, q, po, g, inv, bal, led, re, ret, pe, cu, si] = await Promise.all([
         api('/api/overview'),
         api('/api/vendors'),
         api('/api/products'),
@@ -114,8 +129,6 @@ export default function App() {
         api('/api/invoices'),
         api('/api/stock/balances'),
         api('/api/stock/ledger'),
-        api('/api/production/lines'),
-        api('/api/production/orders'),
         api('/api/stock/reallocations'),
         api('/api/vendor-returns'),
         api('/api/purchase-entries'),
@@ -131,8 +144,6 @@ export default function App() {
       setInvoices(inv);
       setBalances(bal);
       setLedger(led);
-      setLines(ln);
-      setOrders(mo);
       setReallocations(re);
       setReturns(ret);
       setPurchaseEntries(pe);
@@ -148,6 +159,15 @@ export default function App() {
     refresh();
   }, []);
 
+  /** After signing in / out from the top bar or the sign-in page */
+  function signedInChanged() {
+    setRoleTick((t) => t + 1);
+    setError(null);
+    const n = getRoleName();
+    setNotice(n ? `Now working as ${n} (${ROLE_LABEL[getRole()]}).` : 'Signed out.');
+    refresh();
+  }
+
   async function run(fn: () => Promise<void>, successMsg: string) {
     setError(null);
     setNotice(null);
@@ -161,28 +181,74 @@ export default function App() {
   }
 
   // Stage 1 Forms
-  const [qForm, setQForm] = useState({ vendor_id: '', product_id: '', qty: '', invoice_type: 'CREDIT' });
+  const [qForm, setQForm] = useState({ vendor_id: '', product_id: '', rate: '', invoice_type: 'CREDIT', credit_days: '15' });
+  const [showQForm, setShowQForm] = useState(false); // like "Create new vendor": the form opens only when asked for
   const [poQuotationId, setPoQuotationId] = useState('');
 
   // Stage 2 Forms
 
   // Stage 3 Forms
-  const [moForm, setMoForm] = useState({ line_id: '', fg_product_id: '', planned_qty: '', rm_product_id: '', rm_qty: '' });
-  const [sfgForm, setSfgForm] = useState({ order_id: '', stage_name: '', parameter_name: '', min_spec: '', max_spec: '', measured_value: '', inspector: '' });
-  const [fgForm, setFgForm] = useState({ order_id: '', good_qty: '', rejected_qty: '', standard_code: '', inspector: '' });
 
   // Stage 4 Forms
   const [realForm, setRealForm] = useState({ product_id: '', from_store: 'WIP_LINE', qty: '', reason: '' });
   const [retForm, setRetForm] = useState({ vendor_id: '', product_id: '', from_store: 'DAMAGED_HOLD', qty: '', unit_rate: '', reason: '' });
 
   const steps = [
-    { id: 'stage1', label: '1. Buying', sub: 'Vendors, quotations, POs, bills', icon: ShieldCheck },
-    { id: 'stage2', label: '2. Receiving goods', sub: 'Check in deliveries, see stock', icon: PackageCheck },
-    { id: 'stage3', label: '3. Production', sub: 'Make products, quality checks', icon: Factory },
-    { id: 'stage4', label: '4. Stock control', sub: 'Current stock – updated from purchase entries', icon: RotateCcw },
-    { id: 'sales', label: '5. Sales', sub: 'Customers, sales invoices, stock to sell', icon: ShoppingCart },
-    { id: 'reports', label: '6. Reports', sub: 'Daily work report – updates live, download or print', icon: FileBarChart },
+    { id: 'stage1', label: 'Buying', sub: 'Vendors, quotations, POs, bills', icon: ShieldCheck },
+    { id: 'stage2', label: 'Receiving goods', sub: 'Check in deliveries, see stock', icon: PackageCheck },
+    { id: 'stage3', label: 'Production', sub: 'Manufacturing journal – components used, product made', icon: Factory },
+    { id: 'stage4', label: 'Stock control', sub: 'Current stock – updated from purchase entries', icon: RotateCcw },
+    { id: 'sales', label: 'Sales', sub: 'Customers, sales invoices, stock to sell', icon: ShoppingCart },
+    { id: 'reports', label: 'Reports', sub: 'Purchase & sales ledgers, statements, stock, production, GST, daily work', icon: FileBarChart },
+    { id: 'settings', label: 'Settings', sub: 'Staff logins, WhatsApp and other settings', icon: SettingsIcon },
   ] as const;
+  // Owner-only portal: Owner signs in with Owner PIN and sees everything
+  const pinIn = isOwner();
+  const allowed: string[] = pinIn ? ACCESS_TAB_IDS : [];
+  const settingsAllowed: SettingsSection[] = pinIn ? ['staff', 'whatsapp'] : [];
+  const visibleSteps = steps.filter((s) => (s.id === 'settings' ? settingsAllowed.length > 0 : allowed.includes(s.id)));
+  const gated = !pinIn;
+  const wasGated = React.useRef(true);
+  useEffect(() => {
+    if (wasGated.current && !gated) {
+      setTab('stage1');
+      setBuySec('vendors');
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLButtonElement>('nav[aria-label="Buying sections"] button[aria-current="page"]')?.focus();
+      });
+    }
+    wasGated.current = gated;
+  }, [gated]);
+  useEffect(() => {
+    if (gated || tab !== 'stage1' || buySec === 'vendors') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (topModal() || hasEscLayer() || backButton()) return;
+      const i = BUY_SECTIONS.findIndex((s) => s.id === buySec);
+      if (i > 0) {
+        e.preventDefault();
+        goBuy(BUY_SECTIONS[i - 1].id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gated, tab, buySec]);
+
+  useEffect(() => {
+    if (gated || tab !== 'stage1' || buySec !== 'orders' || showQForm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'F6' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (topModal()) return;
+      e.preventDefault();
+      setShowQForm(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gated, tab, buySec, showQForm]);
+  const visibleKey = visibleSteps.map((s) => s.id).join();
+  useEffect(() => {
+    if (visibleSteps.length && !visibleSteps.some((s) => s.id === tab)) setTab(visibleSteps[0].id);
+  }, [visibleKey, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   // Success messages disappear by themselves after a few seconds
@@ -212,7 +278,9 @@ export default function App() {
               </div>
             </div>
             <div className="flex items-center gap-1.5">
-              <RoleSwitcher onChange={() => { setRoleTick((t) => t + 1); setError(null); setNotice(`Now working as ${getRoleName()} (${ROLE_LABEL[getRole()]}).`); refresh(); }} />
+              <ExpiryAlertHost onOpenExpiry={() => { if (visibleSteps.some((s) => s.id === 'stage1')) { setTab('stage1'); goBuy('expiry'); } }} />
+              <NotificationBell key={roleTick} />
+              <RoleSwitcher auth={auth} onChange={signedInChanged} />
               <button
                 onClick={toggleTheme}
                 title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -238,36 +306,13 @@ export default function App() {
         <nav className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-label="Sections">
           <div className="mx-auto flex max-w-7xl items-stretch gap-2 px-2 sm:px-4">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-            {module === 'production' && PROD_STEPS.map((s, i) => {
-              const Icon = s.icon;
-              const active = prodTab === s.id;
-              return (
-                <button
-                  key={s.id}
-                  onClick={() => goProd(s.id)}
-                  aria-current={active ? 'page' : undefined}
-                  title={s.sub}
-                  className={`group flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
-                    active
-                      ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300'
-                      : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-100'
-                  }`}
-                >
-                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                    active ? 'bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white' : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-slate-700'
-                  }`}>{i + 1}</span>
-                  <Icon className="hidden h-4 w-4 sm:block" />
-                  <span>{s.label}</span>
-                </button>
-              );
-            })}
-            {module === 'purchase' && steps.map((s, i) => {
+            {visibleSteps.map((s) => {
               const Icon = s.icon;
               const active = tab === s.id;
               return (
                 <button
                   key={s.id}
-                  onClick={() => { setTab(s.id); setError(null); }}
+                  onClick={() => { setTab(s.id); setError(null); if (s.id === 'settings') setSettingsSec(null); }}
                   aria-current={active ? 'page' : undefined}
                   title={s.sub}
                   className={`group flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
@@ -278,14 +323,12 @@ export default function App() {
                 >
                   <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
                     active ? 'bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white' : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-slate-700'
-                  }`}>{i + 1}</span>
-                  <Icon className="hidden h-4 w-4 sm:block" />
-                  <span>{s.label.replace(/^\d+\.\s*/, '')}</span>
+                  }`}><Icon className="h-3.5 w-3.5" /></span>
+                  <span>{s.label}</span>
                 </button>
               );
             })}
           </div>
-          <ModuleSwitcher value={module} onChange={changeModule} />
           </div>
         </nav>
       </header>
@@ -293,10 +336,21 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
         {/* Page title */}
         <div className="print:hidden flex flex-wrap items-end justify-between gap-2">
+          {!gated && tab === 'settings' && settingsSec && settingsAllowed.includes(settingsSec) ? (
+            <div>
+              <h1 className="flex flex-wrap items-center gap-1.5 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
+                <button type="button" onClick={() => setSettingsSec(null)} className="text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400">Settings</button>
+                <ChevronRight className="h-5 w-5 text-slate-400" />
+                <span>{settingsSectionInfo(settingsSec).label}</span>
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{settingsSectionInfo(settingsSec).sub}</p>
+            </div>
+          ) : (
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">{module === 'production' ? `Production · ${PROD_STEPS.find((s) => s.id === prodTab)?.label}` : steps.find((s) => s.id === tab)?.label.replace(/^\d+\.\s*/, '')}</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{module === 'production' ? PROD_STEPS.find((s) => s.id === prodTab)?.sub : steps.find((s) => s.id === tab)?.sub}</p>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">{gated ? 'Sign in' : steps.find((s) => s.id === tab)?.label}</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{gated ? 'Sign in to start working.' : steps.find((s) => s.id === tab)?.sub}</p>
           </div>
+          )}
         </div>
 
         {error && (
@@ -314,47 +368,25 @@ export default function App() {
           </div>
         )}
 
-        {/* PRODUCTION MODULE – Buying → Stock → Sales → GST (same records as Purchase) */}
-        {module === 'production' && (
-          <>
-            {prodTab === 'p_buying' && (
-              <div className="space-y-5">
-                <BuyingBills entries={purchaseEntries} onNew={() => setShowPurchaseEntry(true)} onView={setViewPurchaseId} onEdit={setEditPurchaseId} />
-                <ReceiveGoods refreshKey={purchaseEntries}
-                  onReceived={(g) => run(async () => {}, `${g.number}: goods checked and put in the store. Next: see them in 2. Stock.`)} />
-                <NextStep tab="p_buying" onGo={goProd} note="Bills entered and goods received?" />
+        {gated ? (
+          <div className="mx-auto mt-4 max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-5 flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-md bg-indigo-600 text-white"><LogIn className="h-5 w-5" /></span>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Owner Portal</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Sign in with your name and Owner PIN.</p>
               </div>
-            )}
-
-            {prodTab === 'p_stock' && (
-              <div className="space-y-5">
-                <CurrentStock key={dataTick} />
-                <NextStep tab="p_stock" onGo={goProd} note="Stock looks right?" />
-              </div>
-            )}
-
-            {prodTab === 'p_sales' && (
-              <div className="space-y-5">
-                <SalesModule customers={customers} invoices={salesInvoices} balances={balances} products={products} refreshKey={dataTick}
-                  onNewSale={newSale} onOpenInvoice={setOpenSalesInvoiceId} onChanged={refresh} notify={setNotice}
-                  onCustomerAdded={(c) => { setNotice(`Customer ${c.name} (${c.code}) added.`); refresh(); }} />
-                <NextStep tab="p_sales" onGo={goProd} note="Sales invoices made?" />
-              </div>
-            )}
-
-            {prodTab === 'p_gst' && <GstReport refreshKey={dataTick} />}
-          </>
-        )}
-
-        {module === 'purchase' && (<>
-        {/* Summary */}
-        {overview && (
-          <div className="print:hidden grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            </div>
+            <SignInForm key={roleTick} auth={auth} onDone={signedInChanged} />
+          </div>
+        ) : (<>
+        {/* Summary – shown only in Reports */}
+        {tab === 'reports' && overview && (
+          <div className="print:hidden grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Kpi label="Active vendors" value={`${overview.counts.verified_vendors} / ${overview.counts.vendors}`} />
             <Kpi label="Awaiting approval" value={overview.counts.pending_vendor_approvals ?? 0} />
             <Kpi label="Purchase orders" value={overview.counts.purchase_orders} />
             <Kpi label="Deliveries received" value={overview.counts.grns} />
-            <Kpi label="Production orders" value={overview.counts.production_orders} />
           </div>
         )}
 
@@ -373,7 +405,7 @@ export default function App() {
 
           {buySec === 'vendors' && (
             <>
-              <Card title="1A. Vendors" help="Register a new vendor. Once the Owner / Manager approves it, the vendor is active.">
+              <Card title="Vendors" help="Register a new vendor. Once the Owner approves it, the vendor is active.">
                 <VendorRegistration vendors={vendors} run={run} openForm={setOpenVendorId} role={role} />
               </Card>
               <BuyNext from="vendors" onGo={goBuy} />
@@ -393,7 +425,7 @@ export default function App() {
           {buySec === 'returns' && (
             <>
               <PurchaseReturns refreshKey={dataTick} presetEntryId={presetReturnEntry} onView={setViewReturnId}
-                onSaved={(r) => { setPresetReturnEntry(null); setNotice(`Purchase return ${r.number} saved – ₹${r.total} debit note to ${r.vendor_name}. Stock and GST credit updated.`); setViewReturnId(r.id); refresh(); }} />
+                onSaved={(r) => { setPresetReturnEntry(null); setNotice(`Credit note ${r.number} saved – ₹${r.total} of goods returned to ${r.vendor_name}. Stock and GST credit updated.`); setViewReturnId(r.id); refresh(); }} />
               <BuyNext from="returns" onGo={goBuy} />
             </>
           )}
@@ -408,7 +440,8 @@ export default function App() {
           {buySec === 'orders' && (
           <>
           <div className="grid gap-5 lg:grid-cols-2">
-            <Card title="Quotation" help="Step 1: choose the vendor, what to buy and how much. Then approve it and issue the PO.">
+            <Card title="Quotation" help="Step 1: choose the vendor, what to buy and the P/O rate. Then approve it and issue the PO.">
+              {showQForm ? (
               <form
                 className="space-y-3"
                 onSubmit={(e) => {
@@ -420,50 +453,84 @@ export default function App() {
                         body: JSON.stringify({
                           vendor_id: Number(qForm.vendor_id),
                           invoice_type: qForm.invoice_type,
-                          lines: [{ product_id: Number(qForm.product_id), qty: Number(qForm.qty) }],
+                          credit_days: qForm.invoice_type === 'CREDIT' ? Number(qForm.credit_days) : null,
+                          lines: [{ product_id: Number(qForm.product_id), qty: 1, unit_rate: Number(qForm.rate) }],
                         }),
                       });
-                      setQForm({ vendor_id: '', product_id: '', qty: '', invoice_type: 'CREDIT' });
+                      setQForm({ vendor_id: '', product_id: '', rate: '', invoice_type: 'CREDIT', credit_days: '15' });
+                      setShowQForm(false);
                     },
                     'Quotation created. Next: press “Approve” on it in the list below.',
                   );
                 }}
               >
+                <button type="button" data-esc-back onClick={() => setShowQForm(false)} title="Back to quotation list (Esc)" aria-label="Back to quotation list"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <ArrowLeft className="h-4 w-4" /> Back
+                </button>
                 <Field label="Vendor" required hint={vendors.some((v) => v.status !== 'ACTIVE') ? 'Only active vendors can be chosen. New vendors appear after approval.' : undefined}>
-                  <select className={selectCls} value={qForm.vendor_id} onChange={(e) => setQForm({ ...qForm, vendor_id: e.target.value })} required>
-                    <option value="">Choose a vendor…</option>
-                    {vendors.map((v) => (
-                      <option key={v.id} value={v.id} disabled={v.status !== 'ACTIVE'}>{v.name}{v.status === 'ACTIVE' ? '' : ' – waiting for approval'}</option>
-                    ))}
-                  </select>
+                  <KeyboardSelect
+                    className={selectCls}
+                    ariaLabel="Vendor"
+                    placeholder="Choose a vendor…"
+                    autoFocus
+                    value={qForm.vendor_id}
+                    onChange={(v) => setQForm({ ...qForm, vendor_id: v })}
+                    options={vendors.map((v) => ({
+                      value: String(v.id),
+                      label: `${v.name}${v.status === 'ACTIVE' ? '' : ' – waiting for approval'}`,
+                      disabled: v.status !== 'ACTIVE',
+                    }))}
+                  />
                 </Field>
                 <Field label="Product" required>
-                  <select className={selectCls} value={qForm.product_id} onChange={(e) => setQForm({ ...qForm, product_id: e.target.value })} required>
-                    <option value="">Choose a product…</option>
-                    {products.filter((p) => ['RAW_MATERIAL', 'SPARE_PART'].includes(p.category)).map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} ({p.sku}) – {nice(p.category)}</option>
-                    ))}
-                  </select>
+                  <KeyboardSelect
+                    className={selectCls}
+                    ariaLabel="Product"
+                    placeholder="Choose a product…"
+                    value={qForm.product_id}
+                    onChange={(v) => setQForm({ ...qForm, product_id: v })}
+                    options={products.filter((p) => ['RAW_MATERIAL', 'SPARE_PART'].includes(p.category)).map((p) => ({
+                      value: String(p.id),
+                      label: `${p.name} (${p.sku}) – ${nice(p.category)}`,
+                    }))}
+                  />
                 </Field>
-                <Field label="Quantity" required hint={(() => { const p = products.find((x) => String(x.id) === qForm.product_id); return p ? `In ${p.unit}. Rate ${rupees(p.standard_cost)} per ${p.unit}.` : undefined; })()}>
-                  <Input type="number" min={0.001} value={qForm.qty} onChange={(v) => setQForm({ ...qForm, qty: v })} required />
+                <Field label="P/O Rate" required hint={(() => { const p = products.find((x) => String(x.id) === qForm.product_id); return p ? `₹ per ${p.unit}, before GST.${p.standard_cost ? ` Usual rate ${rupees(p.standard_cost)}.` : ''}` : '₹ per unit, before GST.'; })()}>
+                  <Input type="number" min={0.01} value={qForm.rate} onChange={(v) => setQForm({ ...qForm, rate: v })} required />
                 </Field>
-                <Field label="Invoice Type" required hint="How the supplier will bill this quotation.">
-                  <select className={selectCls} value={qForm.invoice_type} onChange={(e) => setQForm({ ...qForm, invoice_type: e.target.value })} required>
-                    {INVOICE_TYPES.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
-                  </select>
-                </Field>
-                <button type="submit" className="btn-attract"><span className="btn-icon"><FilePlus2 className="h-4 w-4" /></span>Create Quotation</button>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
+                  <Field label="Invoice Type" required hint="How the supplier will bill this quotation.">
+                    <KeyboardSelect
+                      className={selectCls}
+                      ariaLabel="Invoice Type"
+                      placeholder="Select invoice type…"
+                      value={qForm.invoice_type}
+                      onChange={(v) => setQForm({ ...qForm, invoice_type: v, credit_days: v === 'CREDIT' ? (qForm.credit_days || '15') : '' })}
+                      options={INVOICE_TYPES.map((t) => ({ value: t.v, label: t.l }))}
+                    />
+                  </Field>
+                  <Field label="Credit Period (days)" required hint="Required for Credit. Counted from the bill date.">
+                    <Input type="number" min={1} max={365} step={1} value={qForm.credit_days} onChange={(v) => setQForm({ ...qForm, credit_days: v.replace(/\D/g, '') })} required={qForm.invoice_type === 'CREDIT'} disabled={qForm.invoice_type !== 'CREDIT'} />
+                  </Field>
+                </div>
+                <div className="flex gap-2">
+                  <button type="submit" className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save quotation</button>
+                  <button type="button" onClick={() => setShowQForm(false)} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">Cancel</button>
+                </div>
               </form>
+              ) : (
+                <button type="button" onClick={() => setShowQForm(true)} title="Create new quotation (F6)" className="btn-attract"><span className="btn-icon"><FilePlus2 className="h-4 w-4" /></span>Create new quotation <kbd className="rounded border border-white/40 bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none">F6</kbd></button>
+              )}
 
               <ListTitle>Quotations</ListTitle>
               <div className="space-y-2">
-                {quotations.length === 0 && <Empty>No quotations yet. Fill in the form above to create one.</Empty>}
+                {quotations.length === 0 && <Empty>No quotations yet. Press “Create new quotation” above to make one.</Empty>}
                 {quotations.map((q) => (
                   <div key={q.id} className="flex flex-col gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <div><span className="font-semibold">{q.number}</span> · {q.vendor_name}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">{rupees(q.total_amount)} · {invoiceTypeLabel(q.invoice_type)} · {nice(q.status)}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{rupees(q.total_amount)} · {invoiceTypeLabel(q.invoice_type)}{q.invoice_type === 'CREDIT' && q.credit_days ? ` (${q.credit_days} days)` : ''} · {nice(q.status)}</div>
                     </div>
                     <div className="flex shrink-0 gap-2">
                       <button onClick={() => setOpenQuotationId(q.id)} title="See the full quotation – rates, GST and vendor details"
@@ -480,7 +547,7 @@ export default function App() {
                       )}
                       {q.status === 'APPROVED' && (
                         <button
-                          onClick={() => run(() => api('/api/purchase-orders', { method: 'POST', body: JSON.stringify({ quotation_id: q.id }) }), `Purchase order issued from ${q.number}. See it under Purchase Orders. When the vendor’s bill comes, enter it in 1C. Purchase Bill.`)}
+                          onClick={() => run(() => api('/api/purchase-orders', { method: 'POST', body: JSON.stringify({ quotation_id: q.id }) }), `Purchase order issued from ${q.number}. See it under Purchase Orders. When the vendor’s bill comes, enter it in Purchase Bill.`)}
                           className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                         >
                           Issue PO
@@ -495,16 +562,22 @@ export default function App() {
             <Card title="Purchase Orders" help="Step 2: turn an approved quotation into a purchase order. View it to print or send to the vendor.">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <Field label="Approved quotation" className="flex-1">
-                  <select className={selectCls} value={poQuotationId} onChange={(e) => setPoQuotationId(e.target.value)}>
-                    <option value="">{quotations.some((q) => q.status === 'APPROVED') ? 'Choose an approved quotation…' : 'No approved quotation – approve one on the left first'}</option>
-                    {quotations.filter((q) => q.status === 'APPROVED').map((q) => (
-                      <option key={q.id} value={q.id}>{q.number} – {q.vendor_name} ({rupees(q.total_amount)})</option>
-                    ))}
-                  </select>
+                  <KeyboardSelect
+                    className={selectCls}
+                    ariaLabel="Approved quotation"
+                    placeholder="Choose an approved quotation…"
+                    emptyText="No approved quotation – approve one on the left first"
+                    value={poQuotationId}
+                    onChange={setPoQuotationId}
+                    options={quotations.filter((q) => q.status === 'APPROVED').map((q) => ({
+                      value: String(q.id),
+                      label: `${q.number} – ${q.vendor_name} (${rupees(q.total_amount)})`,
+                    }))}
+                  />
                 </Field>
                 <button
                   disabled={!poQuotationId}
-                  onClick={() => run(async () => { await api('/api/purchase-orders', { method: 'POST', body: JSON.stringify({ quotation_id: Number(poQuotationId) }) }); setPoQuotationId(''); }, 'Purchase order issued. When the vendor’s bill comes, enter it in 1C. Purchase Bill.')}
+                  onClick={() => run(async () => { await api('/api/purchase-orders', { method: 'POST', body: JSON.stringify({ quotation_id: Number(poQuotationId) }) }); setPoQuotationId(''); }, 'Purchase order issued. When the vendor’s bill comes, enter it in Purchase Bill.')}
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Issue PO
@@ -540,7 +613,7 @@ export default function App() {
         {/* STAGE 2 */}
         {tab === 'stage2' && (
           <div className="space-y-5">
-            <ReceiveGoods refreshKey={purchaseEntries} onReceived={(g) => run(async () => {}, `${g.number}: goods checked and sent to the warehouse. See the stock in 2B.`)} />
+            <ReceiveGoods refreshKey={purchaseEntries} onReceived={(g) => run(async () => {}, `${g.number}: goods checked and sent to the warehouse. See the stock in Stock in Each Store.`)} />
           <div className="grid gap-5 lg:grid-cols-2">
             {grns.length > 0 && (
             <Card title="Earlier deliveries (purchase orders)" help="Deliveries received against purchase orders before Receive Goods was linked to purchase entries.">
@@ -571,9 +644,9 @@ export default function App() {
             </Card>
             )}
 
-            <Card title="2B. Stock in Each Store" help="How much of each item is in which store right now.">
+            <Card title="Stock in Each Store" help="How much of each item is in which store right now.">
               <div className="space-y-2">
-                {balances.length === 0 && <Empty>No stock yet. Receive a delivery in 2A.</Empty>}
+                {balances.length === 0 && <Empty>No stock yet. Receive a delivery in Receive Goods.</Empty>}
                 {balances.map((b) => (
                   <div key={`${b.product_id}-${b.store}`} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm">
                     <div className="min-w-0">
@@ -589,175 +662,9 @@ export default function App() {
           </div>
         )}
 
-        {/* STAGE 3 */}
+        {/* STAGE 3 – Production (manufacturing journal) */}
         {tab === 'stage3' && (
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card title="3A. Production Orders" help="Plan what to make and which raw material it needs. Then send the material to the line.">
-              <form
-                className="space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  run(
-                    async () => {
-                      await api('/api/production/orders', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                          line_id: Number(moForm.line_id),
-                          fg_product_id: Number(moForm.fg_product_id),
-                          planned_qty: Number(moForm.planned_qty),
-                          materials: [{ product_id: Number(moForm.rm_product_id), required_qty: Number(moForm.rm_qty) }],
-                        }),
-                      });
-                      setMoForm({ line_id: '', fg_product_id: '', planned_qty: '', rm_product_id: '', rm_qty: '' });
-                    },
-                    'Production order created. Next: press “Send material to line”.',
-                  );
-                }}
-              >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Product to make" required>
-                    <select className={selectCls} value={moForm.fg_product_id} onChange={(e) => setMoForm({ ...moForm, fg_product_id: e.target.value })} required>
-                      <option value="">Choose…</option>
-                      {products.filter((p) => ['FINISHED_GOOD', 'SEMI_FINISHED'].includes(p.category)).map((p) => (
-                        <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="How many to make" required>
-                    <Input type="number" min={0.001} value={moForm.planned_qty} onChange={(v) => setMoForm({ ...moForm, planned_qty: v })} required />
-                  </Field>
-                  <Field label="Production line" required>
-                    <select className={selectCls} value={moForm.line_id} onChange={(e) => setMoForm({ ...moForm, line_id: e.target.value })} required>
-                      <option value="">Choose…</option>
-                      {lines.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Raw material needed" required>
-                    <select className={selectCls} value={moForm.rm_product_id} onChange={(e) => setMoForm({ ...moForm, rm_product_id: e.target.value })} required>
-                      <option value="">Choose…</option>
-                      {products.filter((p) => p.category === 'RAW_MATERIAL').map((p) => (
-                        <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Raw material quantity" required className="sm:col-span-2"
-                    hint={(() => { const p = products.find((x) => String(x.id) === moForm.rm_product_id); return p ? `In ${p.unit}` : undefined; })()}>
-                    <Input type="number" min={0.001} value={moForm.rm_qty} onChange={(v) => setMoForm({ ...moForm, rm_qty: v })} required />
-                  </Field>
-                </div>
-                <Btn>Create Production Order</Btn>
-              </form>
-
-              <ListTitle>Production orders</ListTitle>
-              <div className="space-y-2">
-                {orders.length === 0 && <Empty>No production orders yet.</Empty>}
-                {orders.map((mo) => (
-                  <div key={mo.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span><span className="font-semibold">{mo.number}</span> · {mo.fg_name} × {mo.planned_qty}</span>
-                      <Badge color={mo.status === 'COMPLETED' ? 'emerald' : mo.status === 'QC_HOLD' ? 'red' : 'indigo'}>{nice(mo.status)}</Badge>
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Line: {mo.line_name}</div>
-                    {mo.status === 'PLANNED' && (
-                      <button
-                        onClick={() => run(() => api(`/api/production/orders/${mo.id}/issue`, { method: 'POST', body: JSON.stringify({}) }), `Raw material sent to ${mo.line_name}. Production is now in progress.`)}
-                        className="mt-2 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-                      >
-                        Send material to line
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            <div className="space-y-5">
-              <Card title="3B. Quality Check While Making" help="Measure the product at a stage. If it is outside the limits, the order goes on hold.">
-                <form
-                  className="space-y-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const opt = (v: string) => (v.trim() === '' ? undefined : Number(v));
-                    run(
-                      async () => {
-                        await api(`/api/production/orders/${sfgForm.order_id}/sfg-qc`, {
-                          method: 'POST',
-                          body: JSON.stringify({
-                            stage_name: sfgForm.stage_name,
-                            parameter_name: sfgForm.parameter_name,
-                            min_spec: opt(sfgForm.min_spec),
-                            max_spec: opt(sfgForm.max_spec),
-                            measured_value: Number(sfgForm.measured_value),
-                            inspector: sfgForm.inspector,
-                          }),
-                        });
-                        setSfgForm({ ...sfgForm, measured_value: '' });
-                      },
-                      'Quality check saved.',
-                    );
-                  }}
-                >
-                  <Field label="Production order" required>
-                    <select className={selectCls} value={sfgForm.order_id} onChange={(e) => setSfgForm({ ...sfgForm, order_id: e.target.value })} required>
-                      <option value="">{orders.some((o) => ['IN_PROGRESS', 'QC_HOLD'].includes(o.status)) ? 'Choose an order being made…' : 'No order in production – send material to a line in 3A'}</option>
-                      {orders.filter((o) => ['IN_PROGRESS', 'QC_HOLD'].includes(o.status)).map((o) => (
-                        <option key={o.id} value={o.id}>{o.number} – {o.fg_name} ({nice(o.status)})</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Stage" required><Input value={sfgForm.stage_name} onChange={(v) => setSfgForm({ ...sfgForm, stage_name: v })} placeholder="e.g. Stamping" required /></Field>
-                    <Field label="What was measured" required><Input value={sfgForm.parameter_name} onChange={(v) => setSfgForm({ ...sfgForm, parameter_name: v })} placeholder="e.g. Thickness (mm)" required /></Field>
-                    <Field label="Lowest allowed" hint="Leave empty for no limit"><Input type="number" min={-1e12} value={sfgForm.min_spec} onChange={(v) => setSfgForm({ ...sfgForm, min_spec: v })} placeholder="e.g. 1.9" /></Field>
-                    <Field label="Highest allowed" hint="Leave empty for no limit"><Input type="number" min={-1e12} value={sfgForm.max_spec} onChange={(v) => setSfgForm({ ...sfgForm, max_spec: v })} placeholder="e.g. 2.1" /></Field>
-                    <Field label="Measured value" required><Input type="number" min={-1e12} value={sfgForm.measured_value} onChange={(v) => setSfgForm({ ...sfgForm, measured_value: v })} required /></Field>
-                    <Field label="Checked by" required><Input value={sfgForm.inspector} onChange={(v) => setSfgForm({ ...sfgForm, inspector: v })} placeholder="Inspector name" required /></Field>
-                  </div>
-                  <Btn>Save Quality Check</Btn>
-                </form>
-              </Card>
-
-              <Card title="3C. Finish Production" help="Record how many came out good. Good products move to the finished goods store.">
-                <form
-                  className="space-y-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    run(
-                      async () => {
-                        await api(`/api/production/orders/${fgForm.order_id}/complete`, {
-                          method: 'POST',
-                          body: JSON.stringify({
-                            good_qty: Number(fgForm.good_qty),
-                            rejected_qty: Number(fgForm.rejected_qty || 0),
-                            standard_code: fgForm.standard_code,
-                            inspector: fgForm.inspector,
-                          }),
-                        });
-                        setFgForm({ order_id: '', good_qty: '', rejected_qty: '', standard_code: '', inspector: '' });
-                      },
-                      'Production finished. Good products are now in the finished goods store.',
-                    );
-                  }}
-                >
-                  <Field label="Production order" required>
-                    <select className={selectCls} value={fgForm.order_id} onChange={(e) => setFgForm({ ...fgForm, order_id: e.target.value })} required>
-                      <option value="">{orders.some((o) => o.status === 'IN_PROGRESS') ? 'Choose the order to finish…' : 'No order in progress'}</option>
-                      {orders.filter((o) => o.status === 'IN_PROGRESS').map((o) => (
-                        <option key={o.id} value={o.id}>{o.number} – {o.fg_name}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Good quantity" required><Input type="number" value={fgForm.good_qty} onChange={(v) => setFgForm({ ...fgForm, good_qty: v })} required /></Field>
-                    <Field label="Rejected quantity"><Input type="number" value={fgForm.rejected_qty} onChange={(v) => setFgForm({ ...fgForm, rejected_qty: v })} placeholder="0" /></Field>
-                    <Field label="Quality standard" required><Input value={fgForm.standard_code} onChange={(v) => setFgForm({ ...fgForm, standard_code: v })} placeholder="e.g. ISO-9001" required /></Field>
-                    <Field label="Checked by" required><Input value={fgForm.inspector} onChange={(v) => setFgForm({ ...fgForm, inspector: v })} placeholder="Inspector name" required /></Field>
-                  </div>
-                  <Btn>Finish & Move to Store</Btn>
-                </form>
-              </Card>
-            </div>
-          </div>
+          <ManufacturingModule products={products} refreshKey={dataTick} onChanged={refresh} notify={setNotice} />
         )}
 
         {/* REPORTS */}
@@ -767,10 +674,15 @@ export default function App() {
             onCustomerAdded={(c) => { setNotice(`Customer ${c.name} (${c.code}) added.`); refresh(); }} />
         )}
 
-        {tab === 'reports' && <div className="space-y-5"><DailyReport /><StockAdjustRegister code="6B" /></div>}
+        {tab === 'reports' && <ReportsHub />}
 
         {/* STAGE 4 */}
         {tab === 'stage4' && <CurrentStock />}
+
+        {/* SETTINGS – Staff logins (Owner / Admin), WhatsApp settings (anyone given it) */}
+        {tab === 'settings' && settingsAllowed.length > 0 && (
+          <SettingsPage section={settingsSec} allowed={settingsAllowed} onOpen={(s) => { setSettingsSec(s); setError(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }} notify={setNotice} />
+        )}
         </>)}
       </main>
       <footer className="print:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -783,12 +695,12 @@ export default function App() {
           onEdit={(id) => { setViewPurchaseId(null); setEditPurchaseId(id); }} />
       )}
       {editPurchaseId != null && (
-        <PurchaseEntryModal key={editPurchaseId} editId={editPurchaseId} vendors={vendors} products={products} quotations={quotations}
+        <PurchaseEntryModal key={editPurchaseId} editId={editPurchaseId} vendors={vendors} products={products} balances={balances} quotations={quotations}
           onProductAdded={(p) => { setNotice(`Product ${p.name} (${p.sku}) added.`); refresh(); }} onClose={() => setEditPurchaseId(null)}
           onSaved={(e) => { setEditPurchaseId(null); setNotice(`Purchase entry ${e.number} updated – net payable ₹${e.net_payable}.`); setViewPurchaseId(e.id); refresh(); }} />
       )}
       {showPurchaseEntry && (
-        <PurchaseEntryModal vendors={vendors} products={products} quotations={quotations} onProductAdded={(p) => { setNotice(`Product ${p.name} (${p.sku}) added.`); refresh(); }} onClose={() => setShowPurchaseEntry(false)}
+        <PurchaseEntryModal vendors={vendors} products={products} balances={balances} quotations={quotations} onProductAdded={(p) => { setNotice(`Product ${p.name} (${p.sku}) added.`); refresh(); }} onClose={() => setShowPurchaseEntry(false)}
           onSaved={(e) => { setShowPurchaseEntry(false); setNotice(`Purchase entry ${e.number} saved – net payable ₹${e.net_payable}.`); setViewPurchaseId(e.id); refresh(); }} />
       )}
       {showSalesEntry && (
@@ -807,6 +719,8 @@ export default function App() {
           onChanged={(msg) => { setError(null); setNotice(msg); refresh(); }}
         />
       )}
+      {/* AI chat bubble (bottom-right) – answers only from what this person may see */}
+      <AssistantWidget key={`ai-${roleTick}`} signedIn={pinIn} />
     </div>
   );
 }
@@ -834,14 +748,11 @@ const rupees = (n: number | string | null | undefined) =>
 const selectCls = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-900';
 
 function Card({ title, help, children, className = '' }: { title: string; help?: string; children: React.ReactNode; className?: string }) {
-  // "1B. Purchase Order" → code tag "1B" + title "Purchase Order"
-  const m = /^(\d+[A-Z])\.\s*(.*)$/.exec(title);
   return (
     <section className={`min-w-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm ${className}`}>
       <header className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-4 py-3 sm:px-5">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          {m && <span className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-400">{m[1]}</span>}
-          {m ? m[2] : title}
+          {title}
         </h2>
         {help && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{help}</p>}
       </header>
@@ -888,6 +799,9 @@ function Input({
   required = false,
   className = '',
   min,
+  max,
+  step,
+  disabled = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -896,12 +810,17 @@ function Input({
   required?: boolean;
   className?: string;
   min?: number;
+  max?: number;
+  step?: number | string;
+  disabled?: boolean;
 }) {
   return (
     <input
       type={type}
-      step="any"
+      step={step ?? 'any'}
       min={min ?? (type === 'number' ? 0 : undefined)}
+      max={max}
+      disabled={disabled}
       required={required}
       value={value}
       onChange={(e) => onChange(e.target.value)}

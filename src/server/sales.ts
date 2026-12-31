@@ -2,6 +2,7 @@ import type { Db, StoreLocation } from './db.js';
 import { AppError, todayISO, validateGstin } from './validators.js';
 import { COMPANY_STATE_CODE, adjustStock, logAudit, nextSeqFor, targetStoreForCategory, withTx } from './workflow.js';
 import { calcPurchase } from '../shared/purchaseCalc.js';
+import { expiryText, SQL_END_OF_MONTH } from '../shared/expiryMonth.js';
 
 /**
  * Sales – customers and the sales entry (our GST invoice to a customer):
@@ -131,6 +132,8 @@ export function migrateSales(db: Db): void {
   const lcols = new Set((db.prepare(`PRAGMA table_info(sales_invoice_lines)`).all() as any[]).map((c) => c.name));
   if (!lcols.has('batch_no')) db.exec(`ALTER TABLE sales_invoice_lines ADD COLUMN batch_no TEXT`);
   if (!lcols.has('expiry_date')) db.exec(`ALTER TABLE sales_invoice_lines ADD COLUMN expiry_date TEXT`);
+  // Expiry is a month now: move any older full dates to the last day of their month
+  db.exec(`UPDATE sales_invoice_lines SET expiry_date = ${SQL_END_OF_MONTH('expiry_date')} WHERE expiry_date IS NOT NULL AND expiry_date <> ${SQL_END_OF_MONTH('expiry_date')}`);
 }
 
 /**
@@ -307,7 +310,7 @@ export function createSalesInvoice(db: Db, input: SalesInvoiceInput) {
     for (const [key, { p, batch, qty }] of perBatch) {
       const b = batches.get(key);
       if (!b) throw new AppError(400, 'INVALID_BATCH', `${p.name}: batch ${batch} was not bought in any purchase entry.`);
-      if (b.expiry_date && b.expiry_date <= date) throw new AppError(422, 'BATCH_EXPIRED', `${p.name} batch ${batch} expired on ${b.expiry_date.split('-').reverse().join('/')} – it cannot be sold.`);
+      if (b.expiry_date && b.expiry_date <= date) throw new AppError(422, 'BATCH_EXPIRED', `${p.name} batch ${batch} expired (${expiryText(b.expiry_date)}) – it cannot be sold.`);
       if (b.qty_left + 1e-9 < qty) throw new AppError(422, 'INSUFFICIENT_STOCK', `Not enough ${p.name} in batch ${batch}: available ${b.qty_left} ${p.unit}, on this bill ${qty} ${p.unit}.`);
     }
     const usedStores = [...new Set(takes.flat().map((t) => t.store))];

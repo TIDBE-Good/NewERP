@@ -5,10 +5,12 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { CostChip, tierOf } from './CostLevels';
+import { KeyboardSelect } from './KeyboardSelect';
+import { fromMaxDate, maxFilterDate, onRangeDateChange } from './DateField';
 
 /**
  * Purchase book screens for the Buying tab:
- *   Vendors → Purchase Order → Purchase Bill → Purchase Return → Supplier Ledger
+ *   Vendors → Purchase Order → Purchase Bill → Credit Note → Supplier Ledger
  */
 export type BuySection = 'vendors' | 'orders' | 'bills' | 'returns' | 'ledger' | 'expiry';
 
@@ -16,7 +18,7 @@ export const BUY_SECTIONS: { id: BuySection; label: string; sub: string; icon: R
   { id: 'vendors', label: 'Vendors', sub: 'Register and approve suppliers', icon: Users },
   { id: 'orders', label: 'Purchase Order', sub: 'Quotation → approve → purchase order', icon: ClipboardList },
   { id: 'bills', label: 'Purchase Bill', sub: 'Supplier bills, what is paid and what is due', icon: ReceiptText },
-  { id: 'returns', label: 'Purchase Return', sub: 'Send goods back – debit note against a bill', icon: Undo2 },
+  { id: 'returns', label: 'Credit Note', sub: 'Goods sent back – credit note against a bill', icon: Undo2 },
   { id: 'ledger', label: 'Supplier Ledger', sub: 'Every bill, return and payment per supplier', icon: BookOpen },
   { id: 'expiry', label: 'Shortest Expiry', sub: 'Products in stock – soonest expiry first', icon: CalendarClock },
 ];
@@ -51,13 +53,12 @@ const num = 'py-2 pr-3 text-right tabular-nums';
 const theadRow = 'border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400';
 const tRow = 'border-b border-slate-100 last:border-0 dark:border-slate-800';
 
-export function Panel({ code, title, help, right, children }: { code?: string; title: string; help?: string; right?: React.ReactNode; children: React.ReactNode }) {
+export function Panel({ title, help, right, children }: { title: string; help?: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50 sm:px-5">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            {code && <span className="rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">{code}</span>}
             {title}
           </h2>
           {help && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{help}</p>}
@@ -95,21 +96,37 @@ function Err({ msg, onClose }: { msg: string | null; onClose?: () => void }) {
 
 /** Sub-navigation inside the Buying tab – numbered, in workflow order. */
 export function BuySubNav({ value, onChange, counts }: { value: BuySection; onChange: (s: BuySection) => void; counts?: Partial<Record<BuySection, string>> }) {
+  const move = (event: React.KeyboardEvent<HTMLButtonElement>, direction: -1 | 1) => {
+    const current = BUY_SECTIONS.findIndex((section) => section.id === value);
+    const next = BUY_SECTIONS[(current + direction + BUY_SECTIONS.length) % BUY_SECTIONS.length];
+    event.preventDefault();
+    onChange(next.id);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLButtonElement>(`nav[aria-label="Buying sections"] button[data-buy-section="${next.id}"]`)?.focus();
+    });
+  };
   return (
     <nav aria-label="Buying sections" className="print:hidden grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-      {BUY_SECTIONS.map((s, i) => {
+      {BUY_SECTIONS.map((s) => {
         const Icon = s.icon;
         const active = s.id === value;
         return (
-          <button key={s.id} type="button" onClick={() => onChange(s.id)} aria-current={active ? 'page' : undefined} title={s.sub}
+          <button key={s.id} type="button" data-buy-section={s.id} onClick={() => onChange(s.id)}
+            onKeyDown={(event) => {
+              // Treat the buying sections as one left-to-right workflow list on every screen size.
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              if (event.key === 'ArrowDown' || event.key === 'ArrowRight') move(event, 1);
+              else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') move(event, -1);
+            }}
+            aria-current={active ? 'page' : undefined} title={s.sub}
             className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors ${
               active
                 ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500 dark:border-indigo-400 dark:bg-indigo-950/50 dark:ring-indigo-400'
                 : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
             }`}>
-            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${active ? 'bg-indigo-600 text-white dark:bg-indigo-500' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>1{String.fromCharCode(65 + i)}</span>
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${active ? 'bg-indigo-600 text-white dark:bg-indigo-500' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}><Icon className="h-4 w-4" /></span>
             <span className="min-w-0">
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100"><Icon className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate">{s.label}</span></span>
+              <span className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{s.label}</span>
               <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{counts?.[s.id] ?? s.sub}</span>
             </span>
           </button>
@@ -126,7 +143,7 @@ export function BuyNext({ from, onGo }: { from: BuySection; onGo: (s: BuySection
   if (!next) return null;
   return (
     <div className="print:hidden flex flex-col items-start justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
-      <p className="text-sm text-slate-600 dark:text-slate-400">Next: <strong className="text-slate-900 dark:text-slate-100">1{String.fromCharCode(66 + i)}. {next.label}</strong> – {next.sub.toLowerCase()}.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">Next: <strong className="text-slate-900 dark:text-slate-100">{next.label}</strong> – {next.sub.toLowerCase()}.</p>
       <button type="button" onClick={() => onGo(next.id)} className={btnMain}>Go to {next.label} <ArrowRight className="h-4 w-4" /></button>
     </div>
   );
@@ -162,7 +179,7 @@ export function PurchaseBills({ refreshKey, billTiers, onNew, onView, onEdit, on
   const totalDue = shown.reduce((s, b) => s + (b.due || 0), 0);
 
   return (
-    <Panel code="1C" title="Purchase Bill" help="Every supplier bill. Credit bills stay due until you pay them or return goods against them."
+    <Panel title="Purchase Bill" help="Every supplier bill. Credit bills stay due until you pay them or return goods against them."
       right={<button type="button" onClick={onNew} className={btnMain}><ReceiptText className="h-4 w-4" /> New Purchase Bill</button>}>
       <Err msg={err} />
       <div className="mb-3 flex flex-wrap items-end gap-2">
@@ -173,12 +190,19 @@ export function PurchaseBills({ refreshKey, billTiers, onNew, onView, onEdit, on
           </span>
         </Lbl>
         <Lbl label="Show" className="w-48">
-          <select className={ctl} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All bills</option>
-            <option value="DUE">Payment due</option>
-            <option value="PAID">Fully paid</option>
-            <option value="TO_RECEIVE">Goods to receive</option>
-          </select>
+          <KeyboardSelect
+            className={ctl}
+            ariaLabel="Show"
+            placeholder="All bills"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: '', label: 'All bills' },
+              { value: 'DUE', label: 'Payment due' },
+              { value: 'PAID', label: 'Fully paid' },
+              { value: 'TO_RECEIVE', label: 'Goods to receive' },
+            ]}
+          />
         </Lbl>
       </div>
       {shown.length === 0 ? (
@@ -230,7 +254,7 @@ export function PurchaseBills({ refreshKey, billTiers, onNew, onView, onEdit, on
 }
 
 // ---------------------------------------------------------------------------
-// 1D. Purchase Return – debit note against a received bill
+// 1D. Credit Note – goods sent back against a received bill
 // ---------------------------------------------------------------------------
 export function PurchaseReturns({ refreshKey, presetEntryId, onSaved, onView }: {
   refreshKey: unknown;
@@ -308,14 +332,22 @@ export function PurchaseReturns({ refreshKey, presetEntryId, onSaved, onView }: 
 
   return (
     <div className="space-y-5">
-      <Panel code="1D" title="Purchase Return" help="Choose the bill, enter what goes back. Stock goes out, the GST credit is reversed and the supplier’s balance comes down (debit note).">
+      <Panel title="Credit Note" help="Choose the bill, enter what goes back. Stock goes out, the GST credit is reversed and the supplier’s balance comes down (credit note).">
         <form onSubmit={save} className="space-y-4">
           <div className="grid gap-3 md:grid-cols-[2fr_1fr_2fr]">
             <Lbl label="Purchase bill" required hint={bills.some((b) => b.receipt_status === 'PENDING') ? 'Bills whose goods are not received yet are not listed – receive them first.' : undefined}>
-              <select className={ctl} value={entryId} onChange={(e) => setEntryId(e.target.value)} required>
-                <option value="">{eligible.length ? 'Choose a bill…' : 'No received bill yet'}</option>
-                {eligible.map((b) => <option key={b.id} value={b.id}>{b.number} – {b.vendor_name} (bill {b.invoice_no}, {rupees(b.net_payable)})</option>)}
-              </select>
+              <KeyboardSelect
+                className={ctl}
+                ariaLabel="Purchase bill"
+                placeholder="Choose a bill…"
+                emptyText="No received bill yet"
+                value={entryId}
+                onChange={setEntryId}
+                options={eligible.map((b) => ({
+                  value: String(b.id),
+                  label: `${b.number} – ${b.vendor_name} (bill ${b.invoice_no}, ${rupees(b.net_payable)})`,
+                }))}
+              />
             </Lbl>
             <Lbl label="Return date" required>
               <input type="date" className={ctl} value={date} max={today()} min={bill?.date} onChange={(e) => setDate(e.target.value)} required />
@@ -351,9 +383,14 @@ export function PurchaseReturns({ refreshKey, presetEntryId, onSaved, onView }: 
                         </td>
                         <td className="py-2 pr-3">
                           {l.stores.length ? (
-                            <select className={ctl} value={rows[l.id]?.store ?? ''} onChange={(e) => setRows({ ...rows, [l.id]: { ...rows[l.id], store: e.target.value } })}>
-                              {l.stores.map((s: any) => <option key={s.store} value={s.store}>{STORE_LABEL[s.store] ?? s.store} ({s.qty})</option>)}
-                            </select>
+                            <KeyboardSelect
+                              className={ctl}
+                              ariaLabel={`Take from (${l.product_name})`}
+                              placeholder="Choose store…"
+                              value={rows[l.id]?.store ?? ''}
+                              onChange={(v) => setRows({ ...rows, [l.id]: { ...rows[l.id], store: v } })}
+                              options={l.stores.map((s: any) => ({ value: s.store, label: `${STORE_LABEL[s.store] ?? s.store} (${s.qty})` }))}
+                            />
                           ) : <span className="text-xs text-slate-500 dark:text-slate-400">Not in stock</span>}
                         </td>
                         <td className={num}>{q > 0 ? rupees(taxable + tax) : '–'}</td>
@@ -365,22 +402,22 @@ export function PurchaseReturns({ refreshKey, presetEntryId, onSaved, onView }: 
               <div className="flex flex-col items-end gap-1 text-sm">
                 <div className="flex w-full max-w-xs justify-between"><span className="text-slate-500 dark:text-slate-400">Taxable value</span><span className="tabular-nums">{rupees(calc.taxable)}</span></div>
                 <div className="flex w-full max-w-xs justify-between"><span className="text-slate-500 dark:text-slate-400">GST reversed</span><span className="tabular-nums">{rupees(calc.tax)}</span></div>
-                <div className="flex w-full max-w-xs justify-between border-t border-slate-200 pt-1 text-base font-semibold dark:border-slate-700"><span>Debit note value</span><span className="tabular-nums">{rupees(calc.total)}</span></div>
+                <div className="flex w-full max-w-xs justify-between border-t border-slate-200 pt-1 text-base font-semibold dark:border-slate-700"><span>Credit note value</span><span className="tabular-nums">{rupees(calc.total)}</span></div>
               </div>
             </>
           )}
           <Err msg={err} onClose={() => setErr(null)} />
           <div className="flex justify-end">
-            <button type="submit" disabled={saving || !bill || calc.total <= 0} className={btnMain}><Undo2 className="h-4 w-4" /> {saving ? 'Saving…' : 'Save Return & Debit Note'}</button>
+            <button type="submit" disabled={saving || !bill || calc.total <= 0} className={btnMain}><Undo2 className="h-4 w-4" /> {saving ? 'Saving…' : 'Save Credit Note'}</button>
           </div>
         </form>
       </Panel>
 
-      <Panel title="Purchase returns" help="Debit notes issued to suppliers.">
-        {returns.length === 0 ? <Empty>No purchase returns yet.</Empty> : (
+      <Panel title="Credit notes" help="Goods sent back to suppliers.">
+        {returns.length === 0 ? <Empty>No credit notes yet.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-sm">
-              <thead><tr className={theadRow}><th className={th}>Debit note</th><th className={th}>Supplier</th><th className={th}>Against bill</th><th className={th}>Reason</th><th className={`${th} text-right`}>Value</th><th /></tr></thead>
+              <thead><tr className={theadRow}><th className={th}>Credit note</th><th className={th}>Supplier</th><th className={th}>Against bill</th><th className={th}>Reason</th><th className={`${th} text-right`}>Value</th><th /></tr></thead>
               <tbody>
                 {returns.map((r) => (
                   <tr key={r.id} className={tRow}>
@@ -469,16 +506,34 @@ export function SupplierLedger({ vendors, refreshKey, presetVendorId, presetEntr
 
   return (
     <div className="space-y-5">
-      <Panel code="1E" title="Supplier Ledger" help="Choose a supplier to see the full statement – bills (Cr), returns and payments (Dr) with the running balance.">
+      <Panel title="Supplier Ledger" help="Choose a supplier to see the full statement – bills (Cr), returns and payments (Dr) with the running balance.">
         <div className="print:hidden grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
           <Lbl label="Supplier" required>
-            <select className={ctl} value={vendorId} onChange={(e) => { setVendorId(e.target.value); setShowPay(false); setPay((p) => ({ ...p, entry_id: '', amount: '' })); }}>
-              <option value="">Choose a supplier…</option>
-              {vendors.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.code})</option>)}
-            </select>
+            <KeyboardSelect
+              className={ctl}
+              ariaLabel="Supplier"
+              placeholder="Choose a supplier…"
+              value={vendorId}
+              onChange={(v) => { setVendorId(v); setShowPay(false); setPay((p) => ({ ...p, entry_id: '', amount: '' })); }}
+              options={vendors.map((v) => ({ value: String(v.id), label: `${v.name} (${v.code})` }))}
+            />
           </Lbl>
-          <Lbl label="From"><input type="date" className={ctl} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></Lbl>
-          <Lbl label="To"><input type="date" className={ctl} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></Lbl>
+          <Lbl label="From"><input type="date" className={ctl} value={from} max={fromMaxDate(to)} onChange={(e) => onRangeDateChange(e, setFrom)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              const row = e.currentTarget.closest('.grid');
+              const inputs = row ? [...row.querySelectorAll<HTMLInputElement>('input[type="date"]')] : [];
+              inputs[1]?.focus();
+            }} /></Lbl>
+          <Lbl label="To"><input type="date" className={ctl} value={to} min={from || undefined} max={maxFilterDate()} onChange={(e) => onRangeDateChange(e, setTo)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              const card = e.currentTarget.closest('section');
+              const recBtn = card?.querySelector<HTMLButtonElement>('[data-record-payment]');
+              recBtn?.focus();
+            }} /></Lbl>
           <div className="flex gap-2">
             {(from || to) && <button type="button" className={btnOut} onClick={() => { setFrom(''); setTo(''); }}>All dates</button>}
           </div>
@@ -516,7 +571,7 @@ export function SupplierLedger({ vendors, refreshKey, presetVendorId, presetEntr
           <div className="space-y-4">
             <div className="print:hidden flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={btnMain} onClick={() => setShowPay(!showPay)}><IndianRupee className="h-4 w-4" /> Record Payment</button>
+                <button type="button" data-record-payment className={btnMain} onClick={() => setShowPay(!showPay)}><IndianRupee className="h-4 w-4" /> Record Payment</button>
                 <button type="button" className={btnOut} onClick={() => setVendorId('')}>All suppliers</button>
               </div>
               <div className="flex gap-2">
@@ -526,17 +581,41 @@ export function SupplierLedger({ vendors, refreshKey, presetVendorId, presetEntr
             </div>
 
             {showPay && (
-              <form onSubmit={savePay} className="print:hidden space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
+              <form
+                onSubmit={savePay}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+                  const target = e.target as HTMLElement;
+                  if (target.tagName !== 'INPUT') return;
+                  e.preventDefault();
+                  const fields = [...e.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), button[role="combobox"]:not(:disabled), button[type="submit"]:not(:disabled)')];
+                  const idx = fields.indexOf(target);
+                  const next = idx >= 0 ? fields[idx + 1] : null;
+                  if (!next) return;
+                  next.focus();
+                  if (next instanceof HTMLInputElement) {
+                    try { next.select(); } catch { /* ignore */ }
+                  }
+                }}
+                className="print:hidden space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"
+              >
                 <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Payment to {led.vendor.name}</div>
                 <div className="grid gap-3 md:grid-cols-3">
                   <Lbl label="Against bill" hint="“On account” is used for the oldest unpaid bills first.">
-                    <select className={ctl} value={pay.entry_id} onChange={(e) => {
-                      const b = led.bills.find((x: any) => String(x.id) === e.target.value);
-                      setPay({ ...pay, entry_id: e.target.value, amount: b ? String(b.due) : pay.amount });
-                    }}>
-                      <option value="">On account (no particular bill)</option>
-                      {openBills.map((b: any) => <option key={b.id} value={b.id}>{b.number} · bill {b.invoice_no} – due {rupees(b.due)}</option>)}
-                    </select>
+                    <KeyboardSelect
+                      className={ctl}
+                      ariaLabel="Against bill"
+                      placeholder="On account (no particular bill)"
+                      value={pay.entry_id}
+                      onChange={(v) => {
+                        const b = led.bills.find((x: any) => String(x.id) === v);
+                        setPay({ ...pay, entry_id: v, amount: b ? String(b.due) : pay.amount });
+                      }}
+                      options={[
+                        { value: '', label: 'On account (no particular bill)' },
+                        ...openBills.map((b: any) => ({ value: String(b.id), label: `${b.number} · bill ${b.invoice_no} – due ${rupees(b.due)}` })),
+                      ]}
+                    />
                   </Lbl>
                   <Lbl label="Amount (₹)" required>
                     <input type="number" min={0.01} step="0.01" className={`${ctl} text-right`} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} required />
@@ -545,9 +624,14 @@ export function SupplierLedger({ vendors, refreshKey, presetVendorId, presetEntr
                     <input type="date" className={ctl} value={pay.date} max={today()} onChange={(e) => setPay({ ...pay, date: e.target.value })} required />
                   </Lbl>
                   <Lbl label="Paid by" required>
-                    <select className={ctl} value={pay.mode} onChange={(e) => setPay({ ...pay, mode: e.target.value })}>
-                      {['BANK_TRANSFER', 'UPI', 'CHEQUE', 'CASH', 'CARD'].map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
-                    </select>
+                    <KeyboardSelect
+                      className={ctl}
+                      ariaLabel="Paid by"
+                      placeholder="Select payment mode…"
+                      value={pay.mode}
+                      onChange={(v) => setPay({ ...pay, mode: v })}
+                      options={['BANK_TRANSFER', 'UPI', 'CHEQUE', 'CASH', 'CARD'].map((m) => ({ value: m, label: MODE_LABEL[m] }))}
+                    />
                   </Lbl>
                   <Lbl label={pay.mode === 'CHEQUE' ? 'Cheque no.' : 'Reference (UTR / transaction id)'} required={pay.mode !== 'CASH'}>
                     <input className={ctl} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} maxLength={60} required={pay.mode !== 'CASH'} />
@@ -649,9 +733,9 @@ export function SupplierLedger({ vendors, refreshKey, presetVendorId, presetEntr
 }
 
 // ---------------------------------------------------------------------------
-// Printable documents: debit note, purchase order
+// Printable documents: credit note, purchase order
 // ---------------------------------------------------------------------------
-function DocModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function DocModal({ title, onClose, children, actions }: { title: string; onClose: () => void; children: React.ReactNode; actions?: React.ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -663,6 +747,7 @@ function DocModal({ title, onClose, children }: { title: string; onClose: () => 
         <div className="no-print flex items-center justify-between border-b border-slate-200 px-5 py-3">
           <span className="text-sm text-slate-500">{title}</span>
           <div className="flex gap-2">
+            {actions}
             <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"><Printer className="h-4 w-4" /> Print / Save as PDF</button>
             <button onClick={onClose} className="rounded p-1 hover:bg-slate-100" aria-label="Close"><X className="h-5 w-5" /></button>
           </div>
@@ -682,11 +767,11 @@ export function DebitNoteView({ id, onClose }: { id: number; onClose: () => void
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { api(`/api/purchase-returns/${id}`).then(setR).catch((e) => setErr(e.message)); }, [id]);
   return (
-    <DocModal title="Debit note (purchase return)" onClose={onClose}>
+    <DocModal title="Credit note (goods returned)" onClose={onClose}>
       {err && <p className="m-5 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
       {r && (
         <div className="space-y-4 p-6">
-          <div className="text-center"><div className="text-lg font-bold tracking-wide">DEBIT NOTE</div><div className="text-xs text-slate-500">Goods returned to supplier</div></div>
+          <div className="text-center"><div className="text-lg font-bold tracking-wide">CREDIT NOTE</div><div className="text-xs text-slate-500">Goods returned to supplier</div></div>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div className="rounded border border-slate-300 p-3">
               <div className="text-xs font-semibold uppercase text-slate-500">Supplier</div>
@@ -696,7 +781,7 @@ export function DebitNoteView({ id, onClose }: { id: number; onClose: () => void
             </div>
             <div className="rounded border border-slate-300 p-3">
               <div className="grid grid-cols-[120px_1fr] gap-y-0.5">
-                <span className="text-slate-500">Debit note no.</span><strong>{r.number}</strong>
+                <span className="text-slate-500">Credit note no.</span><strong>{r.number}</strong>
                 <span className="text-slate-500">Date</span><span>{dmy(r.date)}</span>
                 <span className="text-slate-500">Against bill</span><span>{r.invoice_no} · {dmy(r.invoice_date)}</span>
                 <span className="text-slate-500">Our entry</span><span>{r.entry_number}</span>
@@ -725,7 +810,7 @@ export function DebitNoteView({ id, onClose }: { id: number; onClose: () => void
               {[['Taxable value', r.taxable_amount], ['CGST', r.cgst], ['SGST', r.sgst], ['IGST', r.igst]].filter(([k, v]) => v !== 0 || k === 'Taxable value').map(([k, v]) => (
                 <tr key={k as string}><td className={dtd}>{k}</td><td className={`${dtd} text-right`}>{money(v as number)}</td></tr>
               ))}
-              <tr className="bg-slate-100"><td className={`${dtd} font-bold`}>Debit note value</td><td className={`${dtd} text-right text-base font-bold`}>₹{money(r.total)}</td></tr>
+              <tr className="bg-slate-100"><td className={`${dtd} font-bold`}>Credit note value</td><td className={`${dtd} text-right text-base font-bold`}>₹{money(r.total)}</td></tr>
             </tbody></table>
           </div>
           <div className="flex justify-between pt-8 text-xs text-slate-500"><span>Supplier acknowledgement</span><span>Authorised signatory</span></div>

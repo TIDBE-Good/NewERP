@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Printer, ReceiptText, Trash2, UserPlus, X } from 'lucide-react';
 import { api } from './api';
+import { expiryText } from '../shared/expiryMonth';
 import { STATES, fullAddress, stateName } from './states';
 import { calcPurchase, r2 } from '../shared/purchaseCalc';
 import { ProductPicker, WHOLE, whole } from './PurchaseEntry';
 import { gstinCheck } from './VendorOnboarding';
+import { KeyboardSelect } from './KeyboardSelect';
 
 /**
  * 5. Sales – customers, the Sales Entry window (same layout as Purchase Entry) and a printable tax invoice.
@@ -61,12 +63,11 @@ const inp = 'w-full rounded border border-slate-300 dark:border-slate-700 bg-whi
 const cell = 'w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-transparent';
 const field = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-900';
 
-function Card({ code, title, help, children, className = '' }: { code?: string; title: string; help?: string; children: React.ReactNode; className?: string }) {
+function Card({ title, help, children, className = '' }: { title: string; help?: string; children: React.ReactNode; className?: string }) {
   return (
     <section className={`min-w-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm ${className}`}>
       <header className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-4 py-3 sm:px-5">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          {code && <span className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-400">{code}</span>}
           {title}
         </h2>
         {help && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{help}</p>}
@@ -117,7 +118,15 @@ export function CustomerForm({ onSaved, onCancel }: { onSaved: (c: any) => void;
         <label className="block sm:col-span-2"><span className={lbl}>Customer name *</span><input {...f('name')} required minLength={2} placeholder="Shop / company / person" /></label>
         <label className="block"><span className={lbl}>Phone *</span><input {...f('phone')} required placeholder="+91-98…" /></label>
         <label className="block"><span className={lbl}>State *</span>
-          <select {...f('state_code')} required>{STATES.map((s) => <option key={s.code} value={s.code}>{s.code} – {s.name}</option>)}</select></label>
+          <KeyboardSelect
+            className={field}
+            ariaLabel="State"
+            placeholder="Select state…"
+            searchable
+            value={c.state_code}
+            onChange={(v) => setC({ ...c, state_code: v })}
+            options={STATES.map((s) => ({ value: s.code, label: `${s.code} – ${s.name}` }))}
+          /></label>
         <label className="block"><span className={lbl}>GSTIN (optional)</span>
           <input {...f('gstin')} maxLength={15} placeholder="Leave empty if not registered"
             onChange={(e) => { const g = e.target.value.toUpperCase(); setC({ ...c, gstin: g, state_code: /^[0-9]{2}/.test(g) && STATES.some((s) => s.code === g.slice(0, 2)) ? g.slice(0, 2) : c.state_code }); }} /></label>
@@ -155,7 +164,7 @@ export function SalesPage({
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <Card code="5A" title="Sales Entry" help="Make a bill for a customer – with GST (tax invoice) or without GST. The goods are taken out of stock.">
+      <Card title="Sales Entry" help="Make a bill for a customer – with GST (tax invoice) or without GST. The goods are taken out of stock.">
         <div className="rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/40 p-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={() => onNewSale(true)}
@@ -167,10 +176,10 @@ export function SalesPage({
               <ReceiptText className="h-4 w-4" /> New Sale – Without GST
             </button>
           </div>
-          {!customers.length && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No customers yet – add one in 5B, or with the green + inside Sales Entry.</p>}
+          {!customers.length && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No customers yet – add one with the green + inside Sales Entry.</p>}
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Today’s sales: <strong className="text-slate-800 dark:text-slate-200">₹{money(todayTotal)}</strong></p>
         </div>
-        <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Latest sales <span className="font-normal normal-case">(all of them in 5B Sales List)</span></h3>
+        <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Latest sales <span className="font-normal normal-case">(all of them in Sales List)</span></h3>
         {invoices.length === 0 ? <Empty>No sales yet.</Empty> : (
           <div className="space-y-2">
             {invoices.slice(0, 8).map((s) => (
@@ -262,7 +271,7 @@ export function SalesEntryModal({
   const [rows, setRows] = useState<Row[]>(() => preset?.lines.length
     ? [...preset.lines.map((l) => ({ ...EMPTY_ROW, product_id: String(l.product_id), description: l.description, qty: String(l.qty), mrp: String(l.rate), disc_pct: l.disc_pct ? String(Math.round(l.disc_pct)) : '', gst_rate: String(Math.round(l.gst_rate)) })), { ...EMPTY_ROW }]
     : [{ ...EMPTY_ROW }]);
-  const [extra, setExtra] = useState({ cess: '', discount: '', freight: '', tcs: '' });
+  const [extra, setExtra] = useState({ discount: '', freight: '', tcs: '' });
   const [balance, setBalance] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -320,7 +329,7 @@ export function SalesEntryModal({
 
   const t = useMemo(() => calcPurchase({
     inter_state: interState,
-    cess: gstBill ? num(extra.cess) : 0, discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
+    discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
     lines: rows.map((r) => ({ qty: num(r.qty), rate: num(r.mrp), gst_rate: gstBill ? num(r.gst_rate) : 0, disc_pct: num(r.disc_pct), disc_amt: r.disc_amt.trim() === '' ? null : num(r.disc_amt) })),
   }), [rows, extra, interState, gstBill]);
 
@@ -365,7 +374,7 @@ export function SalesEntryModal({
     const row = el.dataset.row != null ? Number(el.dataset.row) : -1;
     // Empty product on a later row = items finished → charges
     if (el.dataset.seq === 'Product Name' && !v && row > 0 && rowDone(rows[row - 1])) {
-      later(() => formRef.current?.querySelector<HTMLElement>('[data-seq="Cess"]')?.focus());
+      later(() => formRef.current?.querySelector<HTMLElement>('[data-seq="Disc"]')?.focus());
       return;
     }
     if (el.dataset.seq === 'Batch No.' && row >= 0 && hasBatches(rows[row]) && !rows[row].batch) { setErr(`Row ${row + 1}: choose the batch (↑ ↓), then press Enter.`); return; }
@@ -405,7 +414,7 @@ export function SalesEntryModal({
         body: JSON.stringify({
           date: h.date, customer_id: Number(h.customer_id), order_no: h.order_no, payment_mode: h.payment_mode, customer_gstin: h.gstin,
           gst_bill: gstBill, estimate_id: preset?.estimate_id ?? null,
-          cess: gstBill ? num(extra.cess) : 0, discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
+          discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
           lines: usedRows.map((r) => ({
             product_id: Number(r.product_id), description: r.description, batch_no: r.batch && r.batch !== NO_BATCH ? r.batch : null,
             qty: num(r.qty), mrp: num(r.mrp), rate: num(r.mrp),
@@ -473,10 +482,15 @@ export function SalesEntryModal({
           <div className="space-y-2">
             <div className="grid grid-cols-[96px_1fr] items-center gap-2"><span className={lbl}>Customer *</span>
               <div className="flex gap-1.5">
-                <select className={inp} value={h.customer_id} onChange={(e) => { const c = customers.find((x) => String(x.id) === e.target.value); setH({ ...h, customer_id: e.target.value, gstin: c?.gstin || '' }); }} required data-seq="Customer" data-order="1" data-req="1" autoFocus>
-                  <option value="">Select customer…</option>
-                  {customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
-                </select>
+                <KeyboardSelect
+                  className={inp}
+                  ariaLabel="Customer"
+                  placeholder="Select customer…"
+                  autoFocus
+                  value={h.customer_id}
+                  onChange={(v) => { const c = customers.find((x) => String(x.id) === v); setH({ ...h, customer_id: v, gstin: c?.gstin || '' }); }}
+                  options={customers.map((c) => ({ value: String(c.id), label: `${c.name} (${c.code})` }))}
+                />
                 <button type="button" onClick={() => setNewCustomer(true)} title="Add a new customer" aria-label="Add a new customer"
                   className="shrink-0 rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40">
                   <Plus className="h-4 w-4" />
@@ -501,9 +515,15 @@ export function SalesEntryModal({
           <div className="space-y-2">
             {info('A/c Balance', balance == null ? '' : `₹${money(balance)} Dr.`)}
             <label className="grid grid-cols-[96px_1fr] items-center gap-2"><span className={lbl}>Payment Mode *</span>
-              <select className={inp} value={h.payment_mode} onChange={(e) => setH({ ...h, payment_mode: e.target.value })} disabled={!headerDone} data-seq="Payment Mode" data-order="4">
-                {PAYMENT_MODES.map((m) => <option key={m.v} value={m.v}>{m.l}</option>)}
-              </select></label>
+              <KeyboardSelect
+                className={inp}
+                ariaLabel="Payment Mode"
+                placeholder="Select payment mode…"
+                disabled={!headerDone}
+                value={h.payment_mode}
+                onChange={(v) => setH({ ...h, payment_mode: v })}
+                options={PAYMENT_MODES.map((m) => ({ value: m.v, label: m.l }))}
+              /></label>
           </div>
         </div>
 
@@ -548,19 +568,25 @@ export function SalesEntryModal({
                     <td className="px-1.5 font-mono text-xs text-slate-700 dark:text-slate-300" aria-label={`Item code row ${i + 1}`}>{p?.sku ?? ''}</td>
                     <td><ProductPicker products={products} value={r.description} disabled={!open} allowNew={false}
                       placeholder={open ? 'Press Enter or type…' : ''} note={(x) => `${r2(stockOf(String(x.id)))} in stock`}
+                      isDisabled={(x) => stockOf(String(x.id)) <= 0}
                       onType={(v) => setRow(i, { ...EMPTY_ROW, description: v })}
                       onPick={(el, name) => { const x = products.find((q) => q.name === name); if (x) pickProduct(i, String(x.id)); setErr(null); later(() => focusNext(el)); }}
                       seqProps={seq('Product Name', i === 0 ? { 'data-req': '1' } : {})} /></td>
-                    <td><select className={`${cell} ${isOld ? 'text-red-600 dark:text-red-400' : ''}`} value={r.batch} onChange={(e) => pickBatch(i, e.target.value)} disabled={!on || !opts.length} aria-label={`Batch row ${i + 1}`} {...seq('Batch No.')}>
-                      <option value="">{!req ? '' : opts.length ? 'Select batch…' : 'No batch stock'}</option>
-                      {opts.map((x) => (
-                        <option key={x.batch_no || NO_BATCH} value={x.batch_no || NO_BATCH} disabled={expired(x)}>
-                          {x.batch_no || 'No batch'} · {x.qty_left} left{x.expiry_date ? ` · exp ${dmy(x.expiry_date)}` : ''}{expired(x) ? ' (expired)' : ''}
-                        </option>
-                      ))}
-                    </select></td>
+                    <td><KeyboardSelect
+                      className={`${cell} ${isOld ? 'text-red-600 dark:text-red-400' : ''}`}
+                      ariaLabel={`Batch row ${i + 1}`}
+                      placeholder={!req ? '' : opts.length ? 'Select batch…' : 'No batch stock'}
+                      disabled={!on || !opts.length}
+                      value={r.batch}
+                      onChange={(v) => pickBatch(i, v)}
+                      options={opts.map((x) => ({
+                        value: x.batch_no || NO_BATCH,
+                        label: `${x.batch_no || 'No batch'} · ${x.qty_left} left${x.expiry_date ? ` · exp ${expiryText(x.expiry_date)}` : ''}${expired(x) ? ' (expired)' : ''}`,
+                        disabled: expired(x),
+                      }))}
+                    /></td>
                     <td className={`whitespace-nowrap px-1.5 tabular-nums ${isOld ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'}`} aria-label={`Expiry row ${i + 1}`}>
-                      {b ? (b.expiry_date ? dmy(b.expiry_date) : '—') : ''}
+                      {b ? (b.expiry_date ? expiryText(b.expiry_date) : '—') : ''}
                     </td>
                     <td className="px-1.5 text-slate-600 dark:text-slate-400">{p?.unit ?? ''}</td>
                     <td className={`px-1.5 text-right tabular-nums ${short ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`} title={short ? 'Not enough stock' : undefined}>{req ? left : ''}</td>
@@ -594,7 +620,6 @@ export function SalesEntryModal({
             {total('CGST', t.cgst)}
             {total('SGST', t.sgst)}
             {total('IGST', t.igst)}
-            {gstBill ? extraIn('Cess', 'cess') : total('Cess', 0)}
             {extraIn('Disc', 'discount')}
             {extraIn('Freight', 'freight')}
           </div>
@@ -691,7 +716,7 @@ export function SalesInvoiceView({ invoiceId, onClose }: { invoiceId: number; on
                 {s.lines.map((l: any) => (
                   <tr key={l.id}>
                     <td className={td}>{l.line_no}</td>
-                    <td className={td}><div className="font-medium">{l.description}</div><div className="text-xs text-slate-500">{l.item_code}{l.batch_no ? ` · Batch ${l.batch_no}` : ''}{l.expiry_date ? ` · Exp ${dmy(l.expiry_date)}` : ''}</div></td>
+                    <td className={td}><div className="font-medium">{l.description}</div><div className="text-xs text-slate-500">{l.item_code}{l.batch_no ? ` · Batch ${l.batch_no}` : ''}{l.expiry_date ? ` · Exp ${expiryText(l.expiry_date)}` : ''}</div></td>
                     <td className={td}>{l.hsn_code}</td>
                     <td className={`${td} text-right`}>{l.qty}</td>
                     <td className={td}>{l.unit}</td>
@@ -712,7 +737,7 @@ export function SalesInvoiceView({ invoiceId, onClose }: { invoiceId: number; on
               <table className="w-full border-collapse text-sm">
                 <tbody>
                   {[
-                    ['Taxable amount', s.taxable_amount], ['CGST', s.cgst], ['SGST', s.sgst], ['IGST', s.igst], ['Cess', s.cess],
+                    ['Taxable amount', s.taxable_amount], ['CGST', s.cgst], ['SGST', s.sgst], ['IGST', s.igst],
                     ['Discount', -s.discount], ['Freight', s.freight], ['Round off', s.round_off], ['Invoice value', s.invoice_value], ['IT TCS', s.tcs],
                   ].filter(([k, v]) => v !== 0 || k === 'Taxable amount' || k === 'Invoice value').map(([k, v]) => (
                     <tr key={k as string}><td className={td}>{k}</td><td className={`${td} text-right`}>{money(v as number)}</td></tr>

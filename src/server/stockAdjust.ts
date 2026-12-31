@@ -48,6 +48,7 @@ export function migrateStockAdjust(db: Db): void {
     CREATE TABLE IF NOT EXISTS admin_sessions (
       token TEXT PRIMARY KEY,
       name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'ADMIN',
       expires_at TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -70,16 +71,36 @@ export function migrateStockAdjust(db: Db): void {
     );
     CREATE INDEX IF NOT EXISTS idx_stock_adjustments_date ON stock_adjustments(date);
   `);
+  // Sessions now belong to a role (Admin or Owner); older ones were all Admin
+  const scols = new Set((db.prepare(`PRAGMA table_info(admin_sessions)`).all() as any[]).map((c) => c.name));
+  if (!scols.has('role')) db.exec(`ALTER TABLE admin_sessions ADD COLUMN role TEXT NOT NULL DEFAULT 'ADMIN'`);
+  const acols = new Set((db.prepare(`PRAGMA table_info(stock_adjustments)`).all() as any[]).map((c) => c.name));
+  if (!acols.has('done_role')) db.exec(`ALTER TABLE stock_adjustments ADD COLUMN done_role TEXT NOT NULL DEFAULT 'ADMIN'`);
 }
 
 // ---------------------------------------------------------------------------
-// Admin PIN + sessions
+// PIN sign-in for the protected roles: Admin and Owner (each has its own PIN)
 // ---------------------------------------------------------------------------
+/** Roles that need a PIN. Owner has full access (everything every role can do), so it is locked too. */
+export const PIN_ROLES = ['ADMIN', 'OWNER'] as const;
+export type PinRole = (typeof PIN_ROLES)[number];
+const PIN_LABEL: Record<PinRole, string> = { ADMIN: 'Admin', OWNER: 'Owner' };
+/** Admin keeps its original keys so the existing Admin PIN still works. */
+const PIN_KEYS: Record<PinRole, { salt: string; hash: string }> = {
+  ADMIN: { salt: 'pin_salt', hash: 'pin_hash' },
+  OWNER: { salt: 'owner_pin_salt', hash: 'owner_pin_hash' },
+};
+const triesOf: Record<PinRole, { count: number; lockedUntil: number }> = {
+  ADMIN: tries,
+  OWNER: { count: 0, lockedUntil: 0 },
+};
+export const isPinRole = (r: unknown): r is PinRole => (PIN_ROLES as readonly unknown[]).includes(r);
+
 const hashPin = (pin: string, salt: string) => scryptSync(pin, salt, 32).toString('hex');
 
-function checkPinFormat(pin: unknown): string {
+function checkPinFormat(pin: unknown, role: PinRole): string {
   const p = String(pin ?? '');
-  if (!/^\d{4,8}$/.test(p)) throw new AppError(400, 'BAD_PIN', 'The Admin PIN must be 4 to 8 digits.');
+  if (!/^\d{4,8}$/.test(p)) throw new AppError(400, 'BAD_PIN', `The ${PIN_LABEL[role]} PIN must be 4 to 8 digits.`);
   return p;
 }
 function checkName(name: unknown): string {
@@ -88,94 +109,108 @@ function checkName(name: unknown): string {
   return n;
 }
 
-export function adminPinIsSet(db: Db): boolean {
-  return !!db.prepare(`SELECT 1 FROM admin_settings WHERE key = 'pin_hash'`).get();
+export function pinIsSet(db: Db, role: PinRole): boolean {
+  return !!db.prepare(`SELECT 1 FROM admin_settings WHERE key = ?`).get(PIN_KEYS[role].hash);
 }
 
-function newSession(db: Db, name: string) {
+function newSession(db: Db, role: PinRole, name: string) {
   const token = randomBytes(24).toString('hex');
   db.prepare(`DELETE FROM admin_sessions WHERE expires_at <= datetime('now')`).run();
-  db.prepare(`INSERT INTO admin_sessions (token, name, expires_at) VALUES (?, ?, datetime('now', ?))`).run(token, name, `+${SESSION_HOURS} hours`);
-  return { token, name, hours: SESSION_HOURS };
+  db.prepare(`INSERT INTO admin_sessions (token, name, role, expires_at) VALUES (?, ?, ?, datetime('now', ?))`).run(token, name, role, `+${SESSION_HOURS} hours`);
+  return { token, name, role, hours: SESSION_HOURS };
 }
 
-/** First time only: create the Admin PIN. */
-export function setupAdminPin(db: Db, body: { pin?: unknown; name?: unknown }) {
-  const pin = checkPinFormat(body.pin);
+/** First time only: create the PIN for this role. */
+export function setupPin(db: Db, role: PinRole, body: { pin?: unknown; name?: unknown }) {
+  const pin = checkPinFormat(body.pin, role);
   const name = checkName(body.name);
   return withTx(db, () => {
-    if (adminPinIsSet(db)) throw new AppError(409, 'PIN_EXISTS', 'The Admin PIN is already set. Sign in with it.');
+    if (pinIsSet(db, role)) throw new AppError(409, 'PIN_EXISTS', `The ${PIN_LABEL[role]} PIN is already set. Sign in with it.`);
     const salt = randomBytes(16).toString('hex');
-    db.prepare(`INSERT INTO admin_settings (key, value) VALUES ('pin_salt', ?), ('pin_hash', ?)`).run(salt, hashPin(pin, salt));
-    return newSession(db, name);
+    db.prepare(`INSERT INTO admin_settings (key, value) VALUES (?, ?), (?, ?)`).run(PIN_KEYS[role].salt, salt, PIN_KEYS[role].hash, hashPin(pin, salt));
+    logAudit(db, 'MASTERS', `${role}_PIN_CREATED`, 'admin_settings', 0, `${name} created the ${PIN_LABEL[role]} PIN.`);
+    return newSession(db, role, name);
   });
 }
 
-function pinMatches(db: Db, pin: string): boolean {
-  const salt = (db.prepare(`SELECT value FROM admin_settings WHERE key = 'pin_salt'`).get() as any)?.value;
-  const hash = (db.prepare(`SELECT value FROM admin_settings WHERE key = 'pin_hash'`).get() as any)?.value;
+function pinMatches(db: Db, role: PinRole, pin: string): boolean {
+  const salt = (db.prepare(`SELECT value FROM admin_settings WHERE key = ?`).get(PIN_KEYS[role].salt) as any)?.value;
+  const hash = (db.prepare(`SELECT value FROM admin_settings WHERE key = ?`).get(PIN_KEYS[role].hash) as any)?.value;
   if (!salt || !hash) return false;
   return timingSafeEqual(Buffer.from(hashPin(pin, salt), 'hex'), Buffer.from(hash, 'hex'));
 }
 
-function guardTries() {
-  if (Date.now() < tries.lockedUntil) {
-    const mins = Math.ceil((tries.lockedUntil - Date.now()) / 60000);
-    throw new AppError(429, 'LOCKED', `Too many wrong PINs. Admin sign-in is locked for ${mins} more minute${mins === 1 ? '' : 's'}.`);
+function guardTries(role: PinRole) {
+  const t = triesOf[role];
+  if (Date.now() < t.lockedUntil) {
+    const mins = Math.ceil((t.lockedUntil - Date.now()) / 60000);
+    throw new AppError(429, 'LOCKED', `Too many wrong PINs. ${PIN_LABEL[role]} sign-in is locked for ${mins} more minute${mins === 1 ? '' : 's'}.`);
   }
 }
-function wrongPin(): never {
-  tries.count += 1;
-  if (tries.count >= MAX_TRIES) {
-    tries.count = 0;
-    tries.lockedUntil = Date.now() + LOCK_MINUTES * 60000;
-    throw new AppError(429, 'LOCKED', `Wrong PIN ${MAX_TRIES} times. Admin sign-in is locked for ${LOCK_MINUTES} minutes.`);
+function wrongPin(role: PinRole): never {
+  const t = triesOf[role];
+  t.count += 1;
+  if (t.count >= MAX_TRIES) {
+    t.count = 0;
+    t.lockedUntil = Date.now() + LOCK_MINUTES * 60000;
+    throw new AppError(429, 'LOCKED', `Wrong PIN ${MAX_TRIES} times. ${PIN_LABEL[role]} sign-in is locked for ${LOCK_MINUTES} minutes.`);
   }
-  throw new AppError(401, 'WRONG_PIN', `Wrong Admin PIN. ${MAX_TRIES - tries.count} tr${MAX_TRIES - tries.count === 1 ? 'y' : 'ies'} left.`);
+  throw new AppError(401, 'WRONG_PIN', `Wrong ${PIN_LABEL[role]} PIN. ${MAX_TRIES - t.count} tr${MAX_TRIES - t.count === 1 ? 'y' : 'ies'} left.`);
 }
 
-export function adminLogin(db: Db, body: { pin?: unknown; name?: unknown }) {
-  guardTries();
+export function pinLogin(db: Db, role: PinRole, body: { pin?: unknown; name?: unknown }) {
+  guardTries(role);
   const name = checkName(body.name);
-  if (!adminPinIsSet(db)) throw new AppError(409, 'NO_PIN', 'No Admin PIN yet. Create one first.');
+  if (!pinIsSet(db, role)) throw new AppError(409, 'NO_PIN', `No ${PIN_LABEL[role]} PIN yet. Create one first.`);
   const pin = String(body.pin ?? '');
-  if (!/^\d{4,8}$/.test(pin) || !pinMatches(db, pin)) wrongPin();
-  tries.count = 0;
-  return newSession(db, name);
+  if (!/^\d{4,8}$/.test(pin) || !pinMatches(db, role, pin)) wrongPin(role);
+  triesOf[role].count = 0;
+  return newSession(db, role, name);
 }
 
-export function adminLogout(db: Db, token: string) {
+export function pinLogout(db: Db, token: string) {
   if (token) db.prepare(`DELETE FROM admin_sessions WHERE token = ?`).run(token);
 }
 
-/** The signed-in Admin for this token, or null. */
-export function adminSession(db: Db, token: string): { name: string } | null {
+/** The signed-in Admin / Owner for this token, or null. */
+export function roleSession(db: Db, token: string): { name: string; role: PinRole } | null {
   if (!token || !/^[0-9a-f]{48}$/.test(token)) return null;
-  const s = db.prepare(`SELECT name FROM admin_sessions WHERE token = ? AND expires_at > datetime('now')`).get(token) as any;
-  return s ? { name: s.name } : null;
+  const s = db.prepare(`SELECT name, role FROM admin_sessions WHERE token = ? AND expires_at > datetime('now')`).get(token) as any;
+  return s && isPinRole(s.role) ? { name: s.name, role: s.role } : null;
 }
 
-export function requireAdmin(db: Db, token: string): { name: string } {
-  const s = adminSession(db, token);
-  if (!s) throw new AppError(403, 'ADMIN_ONLY', 'Only the Admin can add or remove stock. Switch to Admin (with the Admin PIN) at the top of the page.');
+/** Stock add / remove: the Admin, or the Owner (full access), signed in with their PIN. */
+export function requireAdmin(db: Db, token: string): { name: string; role: PinRole } {
+  const s = roleSession(db, token);
+  if (!s) throw new AppError(403, 'ADMIN_ONLY', 'Only the Admin or the Owner can add or remove stock. Switch to Admin or Owner (with the PIN) at the top of the page.');
   return s;
 }
 
-export function changeAdminPin(db: Db, token: string, body: { old_pin?: unknown; new_pin?: unknown }) {
-  const who = requireAdmin(db, token);
-  guardTries();
+export function changePin(db: Db, role: PinRole, token: string, body: { old_pin?: unknown; new_pin?: unknown }) {
+  const who = roleSession(db, token);
+  if (!who || who.role !== role) throw new AppError(403, 'NOT_SIGNED_IN', `Sign in as ${PIN_LABEL[role]} first.`);
+  guardTries(role);
   const oldPin = String(body.old_pin ?? '');
-  if (!pinMatches(db, oldPin)) wrongPin();
-  tries.count = 0;
-  const pin = checkPinFormat(body.new_pin);
+  if (!pinMatches(db, role, oldPin)) wrongPin(role);
+  triesOf[role].count = 0;
+  const pin = checkPinFormat(body.new_pin, role);
   const salt = randomBytes(16).toString('hex');
   withTx(db, () => {
-    db.prepare(`UPDATE admin_settings SET value = ? WHERE key = 'pin_salt'`).run(salt);
-    db.prepare(`UPDATE admin_settings SET value = ? WHERE key = 'pin_hash'`).run(hashPin(pin, salt));
-    db.prepare(`DELETE FROM admin_sessions WHERE token <> ?`).run(token); // sign everyone else out
+    db.prepare(`UPDATE admin_settings SET value = ? WHERE key = ?`).run(salt, PIN_KEYS[role].salt);
+    db.prepare(`UPDATE admin_settings SET value = ? WHERE key = ?`).run(hashPin(pin, salt), PIN_KEYS[role].hash);
+    db.prepare(`DELETE FROM admin_sessions WHERE role = ? AND token <> ?`).run(role, token); // sign everyone else in this role out
   });
   return { ok: true, name: who.name };
 }
+
+// Old names, kept for the Admin routes and tests
+export const adminPinIsSet = (db: Db) => pinIsSet(db, 'ADMIN');
+export const setupAdminPin = (db: Db, body: { pin?: unknown; name?: unknown }) => setupPin(db, 'ADMIN', body);
+export const adminLogin = (db: Db, body: { pin?: unknown; name?: unknown }) => pinLogin(db, 'ADMIN', body);
+export const adminLogout = pinLogout;
+export const adminSession = (db: Db, token: string) => { const s = roleSession(db, token); return s?.role === 'ADMIN' ? s : null; };
+export const changeAdminPin = (db: Db, token: string, body: { old_pin?: unknown; new_pin?: unknown }) => changePin(db, 'ADMIN', token, body);
+
 
 // ---------------------------------------------------------------------------
 // Stock adjustment
@@ -221,17 +256,17 @@ export function createStockAdjustment(
     const value = round2(qty * rate);
     const number = nextSeq(db, 'stock_adjustments', 'SA');
     const res = db.prepare(
-      `INSERT INTO stock_adjustments (number, date, type, product_id, store, qty, qty_before, qty_after, rate, value, reason_code, reason, done_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(number, todayISO(), type, productId, store, qty, before, after, rate, value, reasonCode, reason, admin.name);
+      `INSERT INTO stock_adjustments (number, date, type, product_id, store, qty, qty_before, qty_after, rate, value, reason_code, reason, done_by, done_role)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(number, todayISO(), type, productId, store, qty, before, after, rate, value, reasonCode, reason, admin.name, admin.role);
     const id = Number(res.lastInsertRowid);
     const why = `${reasons[reasonCode]} – ${reason}`;
     adjustStock(db, {
       productId, store, delta, movementType: type === 'ADD' ? 'ADMIN_ADD' : 'ADMIN_REMOVE',
-      refType: 'stock_adjustment', refId: id, refNumber: number, notes: `${why} (by ${admin.name}, Admin)`,
+      refType: 'stock_adjustment', refId: id, refNumber: number, notes: `${why} (by ${admin.name}, ${admin.role === 'OWNER' ? 'Owner' : 'Admin'})`,
     });
     logAudit(db, 'STOCK_CONTROL', type === 'ADD' ? 'ADMIN_STOCK_ADD' : 'ADMIN_STOCK_REMOVE', 'stock_adjustment', id,
-      `${admin.name} (Admin) ${type === 'ADD' ? 'added' : 'removed'} ${qty} ${product.unit} of ${product.sku} ${product.name} ${type === 'ADD' ? 'to' : 'from'} ${store}: ${before} → ${after}. Reason: ${why}`);
+      `${admin.name} (${admin.role === 'OWNER' ? 'Owner' : 'Admin'}) ${type === 'ADD' ? 'added' : 'removed'} ${qty} ${product.unit} of ${product.sku} ${product.name} ${type === 'ADD' ? 'to' : 'from'} ${store}: ${before} → ${after}. Reason: ${why}`);
     return getStockAdjustment(db, id);
   });
 }

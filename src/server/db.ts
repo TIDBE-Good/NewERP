@@ -9,6 +9,10 @@ import { migratePurchaseBook } from './purchaseBook.js';
 import { migrateGoodsReceipts } from './goodsReceipt.js';
 import { migrateReports } from './reports.js';
 import { migrateStockAdjust } from './stockAdjust.js';
+import { migrateManufacturing } from './manufacturing.js';
+import { migrateMaterialGroups } from './rawMaterialList.js';
+import { migrateNotifications } from './notifications.js';
+import { migrateUsers } from './users.js';
 
 export type Db = DatabaseSync;
 
@@ -326,6 +330,10 @@ export function migrate(db: Db): void {
   migrateSalesBook(db);
   migratePurchaseBook(db);
   migrateStockAdjust(db);
+  migrateManufacturing(db);
+  migrateMaterialGroups(db);
+  migrateNotifications(db);
+  migrateUsers(db);
   recodeProductsOnce(db);
   activateApprovedVendors(db);
   addMissingPurchaseStock(db);

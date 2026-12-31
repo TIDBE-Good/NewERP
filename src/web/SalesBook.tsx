@@ -8,10 +8,14 @@ import { Panel } from './PurchaseBook';
 import { BillTypeChip, SalesPage, inWords, type SalePreset } from './Sales';
 import { fullAddress, stateName } from './states';
 import { calcPurchase, r2 } from '../shared/purchaseCalc';
+import { fromMaxDate, maxFilterDate, onRangeDateChange } from './DateField';
+import { KeyboardSelect } from './KeyboardSelect';
+import { topModal } from './arrowNav';
+import { backButton, hasEscLayer } from './escBack';
 
 /**
  * Sales module – workflow:
- *   5A Sales Entry → 5B Sales List → 5C Estimation → 5D Sales Return → 5E Return List
+ *   Sales Entry → Sales List → Estimation → Debit Note (goods back from customer) → Return List
  * Two bill types everywhere: With GST (tax invoice SI/…, return = credit note CN/…)
  *                            Without GST (sales bill SB/…, return SR/…)
  */
@@ -20,8 +24,8 @@ export const SALES_SECTIONS: { id: SalesSection; label: string; sub: string; ico
   { id: 'entry', label: 'Sales Entry', sub: 'New sale – with GST or without GST', icon: ShoppingCart },
   { id: 'list', label: 'Sales List', sub: 'Every sale added', icon: ListChecks },
   { id: 'estimate', label: 'Estimation', sub: 'Price offer with profit / loss', icon: Calculator },
-  { id: 'return', label: 'Sales Return', sub: 'Goods back – reason mandatory', icon: RotateCcw },
-  { id: 'returns', label: 'Return List', sub: 'Every credit note and return', icon: FileText },
+  { id: 'return', label: 'Debit Note', sub: 'Goods back – reason mandatory', icon: RotateCcw },
+  { id: 'returns', label: 'Return List', sub: 'Every debit note – with / without GST', icon: FileText },
 ];
 
 const COMPANY_STATE_CODE = '27';
@@ -62,12 +66,21 @@ function Filters({ q, setQ, from, setFrom, to, setTo, type, setType, placeholder
       <label className="block w-full sm:w-64"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Search</span>
         <span className="relative block"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input className={`${ctl} pl-8`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} /></span></label>
-      <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">From</span><input type="date" className={ctl} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
-      <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">To</span><input type="date" className={ctl} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+      <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">From</span><input type="date" className={ctl} value={from} max={fromMaxDate(to)} onChange={(e) => onRangeDateChange(e, setFrom)} /></label>
+      <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">To</span><input type="date" className={ctl} value={to} min={from || undefined} max={maxFilterDate()} onChange={(e) => onRangeDateChange(e, setTo)} /></label>
       <label className="block w-44"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Bill type</span>
-        <select className={ctl} value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">With and without GST</option><option value="GST">With GST only</option><option value="NOGST">Without GST only</option>
-        </select></label>
+        <KeyboardSelect
+          className={ctl}
+          ariaLabel="Bill type"
+          placeholder="With and without GST"
+          value={type}
+          onChange={setType}
+          options={[
+            { value: '', label: 'With and without GST' },
+            { value: 'GST', label: 'With GST only' },
+            { value: 'NOGST', label: 'Without GST only' },
+          ]}
+        /></label>
     </div>
   );
 }
@@ -86,16 +99,16 @@ function csvDownload(name: string, rows: unknown[][]) {
 export function SalesSubNav({ value, onChange, counts }: { value: SalesSection; onChange: (s: SalesSection) => void; counts?: Partial<Record<SalesSection, string>> }) {
   return (
     <nav aria-label="Sales sections" className="print:hidden grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-      {SALES_SECTIONS.map((s, i) => {
+      {SALES_SECTIONS.map((s) => {
         const Icon = s.icon; const active = s.id === value;
         return (
           <button key={s.id} type="button" onClick={() => onChange(s.id)} aria-current={active ? 'page' : undefined} title={s.sub}
             className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors ${active
               ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500 dark:border-indigo-400 dark:bg-indigo-950/50 dark:ring-indigo-400'
               : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}>
-            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${active ? 'bg-indigo-600 text-white dark:bg-indigo-500' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>5{String.fromCharCode(65 + i)}</span>
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${active ? 'bg-indigo-600 text-white dark:bg-indigo-500' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}><Icon className="h-4 w-4" /></span>
             <span className="min-w-0">
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100"><Icon className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate">{s.label}</span></span>
+              <span className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{s.label}</span>
               <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{counts?.[s.id] ?? s.sub}</span>
             </span>
           </button>
@@ -111,7 +124,7 @@ function SalesNext({ from, onGo }: { from: SalesSection; onGo: (s: SalesSection)
   if (!next) return null;
   return (
     <div className="print:hidden flex flex-col items-start justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
-      <p className="text-sm text-slate-600 dark:text-slate-400">Next: <strong className="text-slate-900 dark:text-slate-100">5{String.fromCharCode(66 + i)}. {next.label}</strong> – {next.sub.toLowerCase()}.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">Next: <strong className="text-slate-900 dark:text-slate-100">{next.label}</strong> – {next.sub.toLowerCase()}.</p>
       <button type="button" onClick={() => onGo(next.id)} className={btnMain}>Go to {next.label} <ArrowRight className="h-4 w-4" /></button>
     </div>
   );
@@ -135,6 +148,21 @@ export function SalesModule({
     return SALES_SECTIONS.some((x) => x.id === s) ? (s as SalesSection) : 'entry';
   });
   const go = (s: SalesSection) => { sessionStorage.setItem('erp.salesSec', s); setSec(s); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+  useEffect(() => {
+    if (sec === 'entry') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (topModal() || hasEscLayer() || backButton()) return;
+      const i = SALES_SECTIONS.findIndex((s) => s.id === sec);
+      if (i > 0) {
+        e.preventDefault();
+        go(SALES_SECTIONS[i - 1].id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sec]);
   const [returnFor, setReturnFor] = useState<number | null>(null);
   const [viewReturn, setViewReturn] = useState<number | null>(null);
   const [estimates, setEstimates] = useState<any[]>([]);
@@ -173,7 +201,7 @@ export function SalesModule({
       </>)}
       {sec === 'return' && (<>
         <SalesReturnForm invoices={invoices} presetInvoiceId={returnFor} refreshKey={refreshKey}
-          onSaved={(r) => { setReturnFor(null); notify(`${r.number} saved – ₹${money(r.total)} ${r.gst_bill ? 'credit note (GST reversed)' : 'return (without GST)'} to ${r.customer_name}. Stock updated.`); setViewReturn(r.id); onChanged(); }} />
+          onSaved={(r) => { setReturnFor(null); notify(`${r.number} saved – ₹${money(r.total)} ${r.gst_bill ? 'debit note (GST reversed)' : 'debit note (without GST)'} for ${r.customer_name}. Stock updated.`); setViewReturn(r.id); onChanged(); }} />
         <SalesNext from="return" onGo={go} />
       </>)}
       {sec === 'returns' && <ReturnList returns={returns} onView={setViewReturn} />}
@@ -193,13 +221,13 @@ function SalesList({ invoices, onOpen, onReturn }: { invoices: any[]; onOpen: (i
   const tot = list.reduce((a, s) => ({ taxable: a.taxable + s.taxable_amount, gst: a.gst + s.cgst + s.sgst + s.igst, net: a.net + s.net_receivable, ret: a.ret + s.returned }), { taxable: 0, gst: 0, net: 0, ret: 0 });
 
   return (
-    <Panel code="5B" title="Sales List" help="Every sale added – with GST and without GST. Open to print, or return goods from it."
+    <Panel title="Sales List" help="Every sale added – with GST and without GST. Open to print, or return goods from it."
       right={<button type="button" className={btnLine} onClick={() => csvDownload('sales-list.csv', [
         ['Bill no', 'Date', 'Type', 'Customer', 'Items', 'Payment', 'Taxable / amount', 'GST', 'Net', 'Returned'],
         ...list.map((s) => [s.number, s.date, s.gst_bill ? 'With GST' : 'Without GST', s.customer_name, s.items, MODE[s.payment_mode] ?? s.payment_mode, s.taxable_amount, r2(s.cgst + s.sgst + s.igst), s.net_receivable, s.returned]),
       ])}><Download className="h-3.5 w-3.5" /> Excel</button>}>
       <Filters {...{ q, setQ, from, setFrom, to, setTo, type, setType }} placeholder="Bill no, customer…" />
-      {list.length === 0 ? <Empty>{invoices.length ? 'No sale matches.' : 'No sales yet. Make one in 5A Sales Entry.'}</Empty> : (
+      {list.length === 0 ? <Empty>{invoices.length ? 'No sale matches.' : 'No sales yet. Make one in Sales Entry.'}</Empty> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[980px] text-sm">
             <thead><tr className={theadRow}>
@@ -276,8 +304,8 @@ function Estimates({ estimates, customers, products, balances, onSaved, onChange
   };
 
   return (
-    <Panel code="5C" title="Estimation" help="A price offer for a customer. Each product shows our purchase cost and the profit or LOSS at your selling rate. No stock moves until you convert it into a sale."
-      right={<button type="button" onClick={() => setForm(true)} className={btnMain} disabled={!customers.length} title={customers.length ? undefined : 'Add a customer first (5A)'}><Calculator className="h-4 w-4" /> New Estimate</button>}>
+    <Panel title="Estimation" help="A price offer for a customer. Each product shows our purchase cost and the profit or LOSS at your selling rate. No stock moves until you convert it into a sale."
+      right={<button type="button" onClick={() => setForm(true)} className={btnMain} disabled={!customers.length} title={customers.length ? undefined : 'Add a customer first (in Sales Entry)'}><Calculator className="h-4 w-4" /> New Estimate</button>}>
       <Err msg={err} />
       <Filters {...{ q, setQ, from, setFrom, to, setTo, type, setType }} placeholder="Estimate no, customer…" />
       {list.length === 0 ? <Empty>{estimates.length ? 'No estimate matches.' : <>No estimates yet. Press <strong>New Estimate</strong>.</>}</Empty> : (
@@ -418,9 +446,15 @@ function EstimateForm({ customers, products, balances, onClose, onSaved }: { cus
         </div>
         <div className="grid gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-800 dark:bg-slate-800/50 md:grid-cols-4">
           <label className="block md:col-span-2"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Customer *</span>
-            <select className={ctl} value={h.customer_id} onChange={(e) => setH({ ...h, customer_id: e.target.value })} autoFocus>
-              <option value="">Select customer…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
-            </select></label>
+            <KeyboardSelect
+              className={ctl}
+              ariaLabel="Customer"
+              placeholder="Select customer…"
+              autoFocus
+              value={h.customer_id}
+              onChange={(v) => setH({ ...h, customer_id: v })}
+              options={customers.map((c) => ({ value: String(c.id), label: `${c.name} (${c.code})` }))}
+            /></label>
           <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Estimate date *</span><input type="date" className={ctl} value={h.date} max={todayLocal()} onChange={(e) => setH({ ...h, date: e.target.value })} /></label>
           <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Valid until</span><input type="date" className={ctl} value={h.valid_until} min={h.date} onChange={(e) => setH({ ...h, valid_until: e.target.value })} /></label>
         </div>
@@ -442,14 +476,18 @@ function EstimateForm({ customers, products, balances, onClose, onSaved }: { cus
                   <tr key={i} className={`border-b border-slate-200 dark:border-slate-800 ${loss ? 'bg-amber-50 dark:bg-amber-900/20' : ''}`}>
                     <td className={`px-1.5 text-slate-500 ${loss ? 'border-l-4 border-l-amber-500' : 'border-l-4 border-l-transparent'}`}>{i + 1}</td>
                     <td className="py-1 pr-1.5">
-                      <select className={`${ctl} py-1`} value={r.product_id} onChange={(e) => {
-                        const x = products.find((q) => String(q.id) === e.target.value);
-                        setRow(i, { product_id: e.target.value, gst_rate: x ? String(Math.round(x.gst_rate)) : '', rate: mrps[e.target.value] ? String(Math.round(mrps[e.target.value])) : r.rate });
-                        if (i === rows.length - 1 && e.target.value) setRows((rs) => [...rs, { ...EMPTY_EROW }]);
-                      }}>
-                        <option value="">{i === 0 ? 'Choose product…' : 'Add product…'}</option>
-                        {products.map((x) => <option key={x.id} value={x.id}>{x.sku} – {x.name}</option>)}
-                      </select>
+                      <KeyboardSelect
+                        className={`${ctl} py-1`}
+                        ariaLabel={`Product row ${i + 1}`}
+                        placeholder={i === 0 ? 'Choose product…' : 'Add product…'}
+                        value={r.product_id}
+                        onChange={(v) => {
+                          const x = products.find((q) => String(q.id) === v);
+                          setRow(i, { product_id: v, gst_rate: x ? String(Math.round(x.gst_rate)) : '', rate: mrps[v] ? String(Math.round(mrps[v])) : r.rate });
+                          if (i === rows.length - 1 && v) setRows((rs) => [...rs, { ...EMPTY_EROW }]);
+                        }}
+                        options={products.map((x) => ({ value: String(x.id), label: `${x.sku} – ${x.name}` }))}
+                      />
                     </td>
                     <td className={`px-1.5 text-right tabular-nums ${r.product_id && num(r.qty) > stock ? 'font-semibold text-amber-800 dark:text-amber-300' : 'text-slate-500'}`} title={r.product_id && num(r.qty) > stock ? 'Not enough in stock now' : undefined}>{r.product_id ? `${stock} ${p?.unit ?? ''}` : ''}</td>
                     <td><input className={cell} inputMode="decimal" value={r.qty} disabled={!r.product_id} onChange={(e) => setRow(i, { qty: e.target.value.replace(/[^\d.]/g, '') })} /></td>
@@ -639,14 +677,21 @@ function SalesReturnForm({ invoices, presetInvoiceId, refreshKey, onSaved }: { i
 
   const sellable = invoices.filter((s) => !(s.returned > 0 && s.returned >= s.net_receivable - 1));
   return (
-    <Panel code="5D" title="Sales Return" help="Goods coming back from a customer. A bill with GST gets a credit note (GST is reduced); a bill without GST gets a sales return. The reason is mandatory.">
+    <Panel title="Debit Note" help="Goods coming back from a customer. A bill with GST gets a debit note with GST (GST is reduced); a bill without GST gets a debit note without GST. The reason is mandatory.">
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-3 md:grid-cols-3">
           <label className="block md:col-span-2"><span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Sale the goods came from *</span>
-            <select className={ctl} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}>
-              <option value="">Choose the sale…</option>
-              {sellable.map((s) => <option key={s.id} value={s.id}>{s.number} · {s.customer_name} · {dmy(s.date)} · ₹{money(s.net_receivable)} · {s.gst_bill ? 'With GST' : 'Without GST'}</option>)}
-            </select></label>
+            <KeyboardSelect
+              className={ctl}
+              ariaLabel="Sale the goods came from"
+              placeholder="Choose the sale…"
+              value={invoiceId}
+              onChange={setInvoiceId}
+              options={sellable.map((s) => ({
+                value: String(s.id),
+                label: `${s.number} · ${s.customer_name} · ${dmy(s.date)} · ₹${money(s.net_receivable)} · ${s.gst_bill ? 'With GST' : 'Without GST'}`,
+              }))}
+            /></label>
           <label className="block"><span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Return date *</span>
             <input type="date" className={ctl} value={date} min={sale?.date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} /></label>
         </div>
@@ -655,7 +700,7 @@ function SalesReturnForm({ invoices, presetInvoiceId, refreshKey, onSaved }: { i
           <div className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-sm ${typeRow(gst)} ${typeBar(gst)}`}>
             <BillTypeChip gst={gst} />
             <span>{sale.customer_name} · sold {dmy(sale.date)} · {MODE[sale.payment_mode] ?? sale.payment_mode}</span>
-            <span className="font-semibold">→ {gst ? 'Credit note CN/… (GST will be reversed)' : 'Sales return SR/… (no GST)'}</span>
+            <span className="font-semibold">→ {gst ? 'Debit note with GST (GST will be reversed)' : 'Debit note without GST'}</span>
             {sale.returned_total > 0 && <span className="text-slate-600 dark:text-slate-400">Already returned: ₹{money(sale.returned_total)}</span>}
           </div>
           <div className="overflow-x-auto">
@@ -673,8 +718,17 @@ function SalesReturnForm({ invoices, presetInvoiceId, refreshKey, onSaved }: { i
                       <td className={numc}>{l.qty} {l.unit}</td><td className={numc}>{l.returned || '–'}</td><td className={`${numc} font-semibold`}>{l.returnable}</td>
                       <td className="py-2 pr-3"><input className={`${ctl} py-1 text-right ${bad ? '!border-amber-500' : ''}`} inputMode="decimal" disabled={l.returnable <= 0} placeholder="0"
                         value={rows[l.id]?.qty ?? ''} onChange={(e) => setRows({ ...rows, [l.id]: { ...rows[l.id], qty: e.target.value.replace(/[^\d.]/g, '') } })} /></td>
-                      <td className="py-2 pr-3"><select className={`${ctl} py-1`} value={rows[l.id]?.condition ?? 'GOOD'} onChange={(e) => setRows({ ...rows, [l.id]: { ...rows[l.id], condition: e.target.value } })}>
-                        <option value="GOOD">Good – back to stock</option><option value="DAMAGED">Damaged – to damaged area</option></select></td>
+                      <td className="py-2 pr-3"><KeyboardSelect
+                        className={`${ctl} py-1`}
+                        ariaLabel={`Condition (${l.description})`}
+                        placeholder="Choose condition…"
+                        value={rows[l.id]?.condition ?? 'GOOD'}
+                        onChange={(v) => setRows({ ...rows, [l.id]: { ...rows[l.id], condition: v } })}
+                        options={[
+                          { value: 'GOOD', label: 'Good – back to stock' },
+                          { value: 'DAMAGED', label: 'Damaged – to damaged area' },
+                        ]}
+                      /></td>
                       <td className={numc}>{tx ? <>{money(tx)}{gst && tg ? <span className="text-xs text-slate-500"> + {money(tg)}</span> : ''}</> : '–'}</td>
                     </tr>
                   );
@@ -684,17 +738,31 @@ function SalesReturnForm({ invoices, presetInvoiceId, refreshKey, onSaved }: { i
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             <label className="block"><span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Reason type *</span>
-              <select className={ctl} value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
-                <option value="">Choose why it came back…</option>
-                {Object.entries(opts?.reasons ?? {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select></label>
+              <KeyboardSelect
+                className={ctl}
+                ariaLabel="Reason type"
+                placeholder="Choose why it came back…"
+                value={reasonCode}
+                onChange={setReasonCode}
+                options={Object.entries(opts?.reasons ?? {}).map(([k, v]) => ({ value: k, label: v }))}
+              /></label>
             <label className="block md:col-span-2"><span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Reason – what happened *</span>
               <input className={ctl} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 2 pieces cracked on delivery – customer showed photos" /></label>
             <label className="block"><span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Money back by *</span>
-              <select className={ctl} value={refund} onChange={(e) => setRefund(e.target.value)}>
-                {sale.payment_mode === 'CREDIT' && <option value="ADJUST">Adjust in customer account (reduce what they owe)</option>}
-                <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank transfer</option><option value="CARD">Card</option>
-              </select></label>
+              <KeyboardSelect
+                className={ctl}
+                ariaLabel="Money back by"
+                placeholder="Choose refund mode…"
+                value={refund}
+                onChange={setRefund}
+                options={[
+                  ...(sale.payment_mode === 'CREDIT' ? [{ value: 'ADJUST', label: 'Adjust in customer account (reduce what they owe)' }] : []),
+                  { value: 'CASH', label: 'Cash' },
+                  { value: 'UPI', label: 'UPI' },
+                  { value: 'BANK_TRANSFER', label: 'Bank transfer' },
+                  { value: 'CARD', label: 'Card' },
+                ]}
+              /></label>
             <div className="md:col-span-2 grid grid-cols-3 gap-2">
               <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800"><div className="text-xs text-slate-500">{gst ? 'Taxable value' : 'Amount'}</div><div className="font-semibold tabular-nums">{rupees(taxable)}</div></div>
               <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800"><div className="text-xs text-slate-500">GST reversed</div><div className="font-semibold tabular-nums">{gst ? rupees(tax) : 'No GST'}</div></div>
@@ -705,7 +773,7 @@ function SalesReturnForm({ invoices, presetInvoiceId, refreshKey, onSaved }: { i
         <Err msg={err} />
         <div className="flex justify-end">
           <button type="submit" disabled={saving || !sale || !any || !reasonCode || reason.trim().length < 5 || !!over} className={btnMain}>
-            <ReceiptText className="h-4 w-4" /> {saving ? 'Saving…' : gst ? 'Save credit note' : 'Save sales return'}
+            <ReceiptText className="h-4 w-4" /> {saving ? 'Saving…' : 'Save debit note'}
           </button>
         </div>
       </form>
@@ -722,13 +790,13 @@ function ReturnList({ returns, onView }: { returns: any[]; onView: (id: number) 
     && (!q.trim() || `${r.number} ${r.invoice_number} ${r.customer_name} ${r.reason}`.toLowerCase().includes(q.trim().toLowerCase())));
   const tot = list.reduce((a, r) => ({ taxable: a.taxable + r.taxable_amount, gst: a.gst + r.cgst + r.sgst + r.igst, total: a.total + r.total }), { taxable: 0, gst: 0, total: 0 });
   return (
-    <Panel code="5E" title="Return List" help="Every sales return – credit notes (with GST) and returns without GST – with the reason."
+    <Panel title="Return List" help="Every debit note – with GST and without GST – with the reason."
       right={<button type="button" className={btnLine} onClick={() => csvDownload('sales-returns.csv', [
         ['Return no', 'Date', 'Type', 'Against sale', 'Customer', 'Reason type', 'Reason', 'Money back', 'Taxable / amount', 'GST reversed', 'Total', 'By'],
-        ...list.map((r) => [r.number, r.date, r.gst_bill ? 'Credit note (with GST)' : 'Without GST', r.invoice_number, r.customer_name, r.reason_label, r.reason, MODE[r.refund_mode] ?? r.refund_mode, r.taxable_amount, r2(r.cgst + r.sgst + r.igst), r.total, r.created_by ?? '']),
+        ...list.map((r) => [r.number, r.date, r.gst_bill ? 'Debit note (with GST)' : 'Debit note (without GST)', r.invoice_number, r.customer_name, r.reason_label, r.reason, MODE[r.refund_mode] ?? r.refund_mode, r.taxable_amount, r2(r.cgst + r.sgst + r.igst), r.total, r.created_by ?? '']),
       ])}><Download className="h-3.5 w-3.5" /> Excel</button>}>
       <Filters {...{ q, setQ, from, setFrom, to, setTo, type, setType }} placeholder="Return no, sale, customer, reason…" />
-      {list.length === 0 ? <Empty>{returns.length ? 'No return in these dates.' : 'No sales returns yet.'}</Empty> : (
+      {list.length === 0 ? <Empty>{returns.length ? 'No debit note in these dates.' : 'No debit notes yet.'}</Empty> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1050px] text-sm">
             <thead><tr className={theadRow}>
@@ -742,7 +810,7 @@ function ReturnList({ returns, onView }: { returns: any[]; onView: (id: number) 
                   <tr key={r.id} className={`border-b-2 border-white align-top transition-colors dark:border-slate-900 ${typeRow(gst)}`}>
                     <td className={`py-2 pl-3 pr-3 ${typeBar(gst)}`}><div className="font-semibold">{r.number}</div><div className="text-xs text-slate-500 dark:text-slate-400">{dmy(r.date)} · {r.items} item{r.items === 1 ? '' : 's'}{r.damaged_qty ? ` · ${r.damaged_qty} damaged` : ''}</div></td>
                     <td className="py-2 pr-3"><div>{r.customer_name}</div><div className="text-xs text-slate-500 dark:text-slate-400">against {r.invoice_number}</div></td>
-                    <td className="py-2 pr-3"><BillTypeChip gst={gst} /><div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{gst ? 'Credit note' : 'Sales return'}</div></td>
+                    <td className="py-2 pr-3"><BillTypeChip gst={gst} /><div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Debit note</div></td>
                     <td className="max-w-xs py-2 pr-3"><div className="font-medium">{r.reason_label}</div><div className="text-xs text-slate-600 dark:text-slate-400">{r.reason}</div></td>
                     <td className="py-2 pr-3">{MODE[r.refund_mode] ?? r.refund_mode}{r.created_by && <div className="text-xs text-slate-500 dark:text-slate-400">by {r.created_by}</div>}</td>
                     <td className={numc}>{money(r.taxable_amount)}</td><td className={numc}>{gst ? money(r.cgst + r.sgst + r.igst) : '–'}</td>
@@ -763,7 +831,7 @@ function ReturnList({ returns, onView }: { returns: any[]; onView: (id: number) 
   );
 }
 
-/** Printable credit note / sales return. */
+/** Printable debit note (goods back from a customer). */
 function SalesReturnView({ id, onClose }: { id: number; onClose: () => void }) {
   const [r, setR] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -775,7 +843,7 @@ function SalesReturnView({ id, onClose }: { id: number; onClose: () => void }) {
     <div className="print-area fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 print:static print:bg-white print:p-0" onMouseDown={(x) => x.target === x.currentTarget && onClose()}>
       <div className="my-6 w-full max-w-4xl rounded-xl bg-white text-slate-900 shadow-xl print:my-0 print:shadow-none">
         <div className="no-print flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <span className="text-sm text-slate-500">{r?.gst_bill ? 'Credit note' : 'Sales return'}</span>
+          <span className="text-sm text-slate-500">{r?.gst_bill ? 'Debit note (with GST)' : 'Debit note (without GST)'}</span>
           <div className="flex gap-2">
             <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"><Printer className="h-4 w-4" /> Print / Save as PDF</button>
             <button onClick={onClose} className="rounded p-1 hover:bg-slate-100" aria-label="Close"><X className="h-5 w-5" /></button>
@@ -784,7 +852,7 @@ function SalesReturnView({ id, onClose }: { id: number; onClose: () => void }) {
         {err && <p className="m-5 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
         {r && (
           <div className="space-y-4 p-6">
-            <div className="text-center"><div className="text-lg font-bold tracking-wide">{r.gst_bill ? 'CREDIT NOTE' : 'SALES RETURN (WITHOUT GST)'}</div><div className="text-xs text-slate-500">Against {r.gst_bill ? 'tax invoice' : 'sales bill'} {r.invoice_number} dated {dmy(r.invoice_date)}</div></div>
+            <div className="text-center"><div className="text-lg font-bold tracking-wide">{r.gst_bill ? 'DEBIT NOTE' : 'DEBIT NOTE (WITHOUT GST)'}</div><div className="text-xs text-slate-500">Against {r.gst_bill ? 'tax invoice' : 'sales bill'} {r.invoice_number} dated {dmy(r.invoice_date)}</div></div>
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div className="rounded border border-slate-300 p-3">
                 <div className="text-xs font-semibold uppercase text-slate-500">Customer</div>
@@ -794,7 +862,7 @@ function SalesReturnView({ id, onClose }: { id: number; onClose: () => void }) {
                 {r.gst_bill ? <div>GSTIN: {r.customer_gstin || 'Unregistered'} · {stateName(r.customer_state_code)} ({r.customer_state_code})</div> : null}
               </div>
               <div className="grid grid-cols-[110px_1fr] content-start gap-y-0.5 rounded border border-slate-300 p-3">
-                <span className="text-slate-500">{r.gst_bill ? 'Credit note' : 'Return no.'}</span><strong>{r.number}</strong>
+                <span className="text-slate-500">Debit note no.</span><strong>{r.number}</strong>
                 <span className="text-slate-500">Date</span><span>{dmy(r.date)}</span>
                 <span className="text-slate-500">Reason</span><span>{r.reason_label} – {r.reason}</span>
                 <span className="text-slate-500">Money back</span><span>{MODE[r.refund_mode] ?? r.refund_mode}</span>

@@ -1,0 +1,210 @@
+﻿Topic,Asked by,Question,Answer
+"greeting","Owner (full access)","hi","Good afternoon, Owner! 👋 How can I help you today?
+You can ask me things like “any pending purchase orders?”, “anything waiting for approval?” or “sales this month”."
+"greeting","Owner (full access)","what can you do?","Hi Owner! 👋 I can answer questions from your live ERP data – you have full access.
+Ask me about Buying, Receiving goods, Production, Stock control, Sales, Reports, Staff logins, Everyone’s activity.
+For example: “any pending purchase orders?”, “which vendor sent damaged goods?”, “how much stock of cement do we have?”"
+"small talk","Owner (full access)","thank you","You’re welcome! 🙂 Anything else I can check for you?"
+"purchase_orders","Owner (full access)","is there anu pendings in purchase order ??","Yes – 6 purchase orders are still pending delivery, worth ₹79,060 in total. 1 of them is partly received.
+
+• PO/26-27/0001 from Bharat Steel & Alloys Pvt Ltd – ₹57,230
+• PO/26-27/0002 from Unverified New Traders – ₹10,030 (partly received)
+• PO/26-27/0003 from Unverified New Traders – ₹8,142
+• PO/26-27/0004 from shanmugam industries – ₹0
+• PO/26-27/0005 from SkillStar – ₹0
+• PO/26-27/0006 from SkillStar – ₹3,658
+
+When the goods arrive, check them in under Receiving goods."
+"purchase_orders","Owner (full access)","any pending purchase orders?","Yes – 6 purchase orders are still pending delivery, worth ₹79,060 in total. 1 of them is partly received.
+
+• PO/26-27/0001 from Bharat Steel & Alloys Pvt Ltd – ₹57,230
+• PO/26-27/0002 from Unverified New Traders – ₹10,030 (partly received)
+• PO/26-27/0003 from Unverified New Traders – ₹8,142
+• PO/26-27/0004 from shanmugam industries – ₹0
+• PO/26-27/0005 from SkillStar – ₹0
+• PO/26-27/0006 from SkillStar – ₹3,658
+
+When the goods arrive, check them in under Receiving goods."
+"purchase_orders","Owner (full access)","which POs are late?","None of them – no purchase order is past its expected date. (6 orders are still pending, all on time.)"
+"purchase_orders","Owner (full access)","purchse ordr pending","6 purchase orders are still pending delivery, worth ₹79,060 in total. 1 of them is partly received.
+
+• PO/26-27/0001 from Bharat Steel & Alloys Pvt Ltd – ₹57,230
+• PO/26-27/0002 from Unverified New Traders – ₹10,030 (partly received)
+• PO/26-27/0003 from Unverified New Traders – ₹8,142
+• PO/26-27/0004 from shanmugam industries – ₹0
+• PO/26-27/0005 from SkillStar – ₹0
+• PO/26-27/0006 from SkillStar – ₹3,658
+
+When the goods arrive, check them in under Receiving goods."
+"damage_and_returns","Owner (full access)","Which vendor has given us the damaged products and which we did in credit note","2 vendors have given us damaged or short goods:
+• Bharat Steel & Alloys Pvt Ltd – rice: 95 PCS damaged (GRN/26-27/0002, 05/12/2026) – no credit note yet
+• Bharat Steel & Alloys Pvt Ltd – rice: 5 PCS short/rejected (GRN/26-27/0002, 05/12/2026) – no credit note yet
+• Unverified New Traders – Industrial Copper Wire Coil: 1 KG damaged (GRN/26-27/0001, 05/12/2026)
+2 damaged lines still have no credit note – raise one in Buying › Credit Note.
+
+No credit notes have been made yet.
+
+In the damaged hold right now: rice 95 PCS, Industrial Copper Wire Coil 1 KG."
+"damage_and_returns","Owner (full access)","which vendors sent damaged goods?","2 vendors have given us damaged or short goods:
+• Bharat Steel & Alloys Pvt Ltd – rice: 95 PCS damaged (GRN/26-27/0002, 05/12/2026) – no credit note yet
+• Bharat Steel & Alloys Pvt Ltd – rice: 5 PCS short/rejected (GRN/26-27/0002, 05/12/2026) – no credit note yet
+• Unverified New Traders – Industrial Copper Wire Coil: 1 KG damaged (GRN/26-27/0001, 05/12/2026)
+2 damaged lines still have no credit note – raise one in Buying › Credit Note.
+
+In the damaged hold right now: rice 95 PCS, Industrial Copper Wire Coil 1 KG."
+"damage_and_returns","Owner (full access)","show credit notes this month","No credit notes have been made this month."
+"damage_and_returns","Owner (full access)","any short or rejected goods received?","Yes – 2 vendors have given us damaged or short goods:
+• Bharat Steel & Alloys Pvt Ltd – rice: 95 PCS damaged (GRN/26-27/0002, 05/12/2026) – no credit note yet
+• Bharat Steel & Alloys Pvt Ltd – rice: 5 PCS short/rejected (GRN/26-27/0002, 05/12/2026) – no credit note yet
+• Unverified New Traders – Industrial Copper Wire Coil: 1 KG damaged (GRN/26-27/0001, 05/12/2026)
+2 damaged lines still have no credit note – raise one in Buying › Credit Note.
+
+In the damaged hold right now: rice 95 PCS, Industrial Copper Wire Coil 1 KG."
+"purchase_bills","Owner (full access)","how much do we owe vendors?","We owe vendors ₹4,463 in total on credit bills.
+• Unverified New Traders – ₹3,423
+• Precision Spares & Bearings Co – ₹806
+• Bharat Steel & Alloys Pvt Ltd – ₹234
+
+Record payments in Buying › Supplier Ledger."
+"purchase_bills","Owner (full access)","purchases this month","This month we bought ₹4,563 across 5 bills (GST ₹692.67).
+Biggest vendors:
+• Unverified New Traders – ₹3,423 (1 bill)
+• Precision Spares & Bearings Co – ₹806 (2 bills)
+• Bharat Steel & Alloys Pvt Ltd – ₹334 (2 bills)
+
+Still to pay on credit bills: ₹4,463."
+"purchase_bills","Owner (full access)","how much did we spend last month","No purchase bills last month."
+"quotations","Owner (full access)","quotations waiting for approval","No quotations are waiting for approval."
+"quotations","Owner (full access)","show latest quotations","You have 6 converted quotations. The latest:
+• QT/26-27/0006 from SkillStar – ₹0, converted (08/12/2026)
+• QT/26-27/0005 from SkillStar – ₹3,658, converted (08/12/2026)
+• QT/26-27/0004 from shanmugam industries – ₹0, converted (07/12/2026)
+• QT/26-27/0003 from Unverified New Traders – ₹8,142, converted (03/12/2026)
+• QT/26-27/0002 from Unverified New Traders – ₹10,030, converted (03/12/2026)"
+"vendors","Owner (full access)","vendors waiting for verification","All 6 vendors are verified – nothing is waiting for approval."
+"vendors","Owner (full access)","vendor named Bharat","Here’s the vendor:
+• Bharat Steel & Alloys Pvt Ltd (VEND-001) · +91-9820011122 · GSTIN 27AABCU9603R1ZM"
+"vendors","Owner (full access)","list all vendors","You have 6 vendors (6 active). The latest ones:
+• rokea (VEND-006) · 9865743706
+• shanmugam industries (VEND-005) · 6369590234 · GSTIN 33AABCU9355J1Z1
+• SkillStar (VEND-004) · 8778628826 · GSTIN 33AAACH7409R1Z8
+• Unverified New Traders (VEND-003) · +91-9811133344
+• Precision Spares & Bearings Co (VEND-002) · +91-9845022233 · GSTIN 29AABCU9603R1ZI
+• Bharat Steel & Alloys Pvt Ltd (VEND-001) · +91-9820011122 · GSTIN 27AABCU9603R1ZM"
+"goods_receipts","Owner (full access)","goods received this week","No goods were received this week."
+"goods_receipts","Owner (full access)","any bills pending for goods receipt?","Yes – no bills are waiting for goods, and 6 purchase orders are still to be delivered."
+"stock","Owner (full access)","which items are low on stock?","5 items are running low (below the reorder level):
+• Cold Rolled Steel Sheet (2mm) – 0 KG left (reorder at 200)
+• SKF 6205 Ball Bearing – 0 PCS left (reorder at 20)
+• Industrial Copper Wire Coil – 0.62 KG left (reorder at 50)
+• Heavy Duty Stator Housing – 2 PCS left (reorder at 15)
+• Hydraulic Seal Kit M16 – 5 SET left (reorder at 10)
+
+You can raise a purchase order for these in Buying."
+"stock","Owner (full access)","do we have stock of bearing","No – we have no SKF 6205 Ball Bearing in stock – that’s below the reorder level of 20, time to reorder."
+"stock","Owner (full access)","how much copper wire is available","We have no Copper in stock.
+We have 0.62 KG of Industrial Copper Wire Coil – that’s below the reorder level of 50, time to reorder.
+• Damaged hold: 1
+• Raw material store: 0.62"
+"production","Owner (full access)","production this week","Nothing was produced this week."
+"production","Owner (full access)","what did we manufacture this month","This month there were 55 actions.
+By person: Unknown (15), gokul (12), Gokul TIBDE (12), shanmugam (9), Gokul (7).
+Latest:
+• 10:49 – Gokul TIBDE: Gokul TIBDE (Owner) approved vendor rokea – VAR/26-27/0003. Vendor is now ACTIVE.
+• 10:48 – gokul: Login “anand” made for anand (Purchase Manager) – tabs: Buying, Receiving goods, Production, Stock control.
+• 10:43 – gokul: PO PO/26-27/0006 issued against approved quotation QT/26-27/0005.
+• 10:43 – gokul: PO PO/26-27/0005 issued against approved quotation QT/26-27/0006.
+• 10:43 – gokul: Quotation QT/26-27/0005 approved by Purchase Head.
+• 10:43 – gokul: Quotation QT/26-27/0006 approved by Purchase Head.
+
+This month we made 606 PCS of Soap box in 6 production bills, costing ₹798.86."
+"sales","Owner (full access)","sales this month","This month we sold ₹325 from 1 invoice (GST ₹49.5).
+• SI/26-27/0001 – Sukesh, ₹325 (05/12/2026)"
+"sales","Owner (full access)","any sales today?","No – no sales today yet."
+"sales","Owner (full access)","top customers this year","You have 1 customer.
+Top customers this financial year:
+• Sukesh – ₹325 (1 invoice)"
+"business_report","Owner (full access)","GST this month","For GST this month: we paid ₹692.67 on purchases and collected ₹49.5 on sales, so we have a credit of ₹643.17."
+"business_report","Owner (full access)","compare purchases vs sales","This month we bought ₹4,563 across 5 bills (GST ₹692.67).
+Biggest vendors:
+• Unverified New Traders – ₹3,423 (1 bill)
+• Precision Spares & Bearings Co – ₹806 (2 bills)
+• Bharat Steel & Alloys Pvt Ltd – ₹334 (2 bills)
+
+Still to pay on credit bills: ₹4,463.
+
+This month we sold ₹325 from 1 invoice (GST ₹49.5).
+• SI/26-27/0001 – Sukesh, ₹325 (05/12/2026)
+
+Here’s how buying and selling compare over the last 6 months:
+• Jul 2026: bought ₹0, sold ₹0
+• Aug 2026: bought ₹0, sold ₹0
+• Sept 2026: bought ₹0, sold ₹0
+• Oct 2026: bought ₹0, sold ₹0
+• Nov 2026: bought ₹0, sold ₹0
+• Dec 2026: bought ₹4,563, sold ₹325
+
+For GST this month: we paid ₹692.67 on purchases and collected ₹49.5 on sales, so we have a credit of ₹643.17."
+"staff_logins","Owner (full access)","show staff logins","There is 1 staff login (1 active):
+• anand (@anand), Purchase Manager · can open Buying, Receiving goods, Production, Stock control · never signed in"
+"activity","Owner (full access)","what happened today?","Today there was 1 action.
+Latest:
+• 10:49 – Gokul TIBDE: Gokul TIBDE (Owner) approved vendor rokea – VAR/26-27/0003. Vendor is now ACTIVE."
+"summary","Owner (full access)","business summary","This month we sold ₹325 from 1 invoice (GST ₹49.5).
+• SI/26-27/0001 – Sukesh, ₹325 (05/12/2026)
+
+This month we bought ₹4,563 across 5 bills (GST ₹692.67).
+Biggest vendors:
+• Unverified New Traders – ₹3,423 (1 bill)
+• Precision Spares & Bearings Co – ₹806 (2 bills)
+• Bharat Steel & Alloys Pvt Ltd – ₹334 (2 bills)
+
+Still to pay on credit bills: ₹4,463.
+
+5 items are running low (below the reorder level):
+• Cold Rolled Steel Sheet (2mm) – 0 KG left (reorder at 200)
+• SKF 6205 Ball Bearing – 0 PCS left (reorder at 20)
+• Industrial Copper Wire Coil – 0.62 KG left (reorder at 50)
+• Heavy Duty Stator Housing – 2 PCS left (reorder at 15)
+• Hydraulic Seal Kit M16 – 5 SET left (reorder at 10)
+
+You can raise a purchase order for these in Buying.
+
+This month we made 606 PCS of Soap box in 6 production bills, costing ₹798.86."
+"not understood","Owner (full access)","banana","Hmm, I didn’t quite get that. 🤔 I can help with Buying, Receiving goods, Production, Stock control, Sales, Reports, Staff logins, Everyone’s activity – or with how to do something in the app.
+Try for example “anything waiting for approval?”, “any pending purchase orders?” or “how do I add a vendor?” – if you ask again in other words, I’ll learn what you meant."
+"approvals","Owner (full access)","Did any was in wating to apporval","No – nothing is waiting for approval right now. 👍 All 6 vendors are verified and no quotations are waiting to be approved."
+"approvals","Owner (full access)","anything waiting for my approval?","No – nothing is waiting for approval right now. 👍 All 6 vendors are verified and no quotations are waiting to be approved."
+"conversation","Owner (full access)","how are you","I’m doing great, thanks for asking, Owner! 😊 What would you like to check today?"
+"conversation","Owner (full access)","who are you","I’m your ERP Assistant 🤖 – built right into this app. I read your live ERP data (only what your login may see) and answer in plain words. I’m not ChatGPT, but I know this ERP inside out – and I keep learning from our chats. Ask me about orders, vendors, stock, sales, production, GST, or how to do something in the app."
+"app guide","Owner (full access)","how do i create a purchase order","To raise a purchase order:
+• Go to Buying › Purchase Order
+• Press Create new quotation and enter the vendor’s rates
+• Press Approve on the quotation, then Issue PO
+When the goods come, check them in under Receiving goods."
+"app guide","Owner (full access)","how to return damaged goods to vendor","To make a credit note (goods sent back to the vendor):
+• Go to Buying › Credit Note
+• Choose the purchase bill, the items and quantity you are returning, and the reason (e.g. damaged)
+• Save – the stock goes down and the vendor’s due reduces."
+"app guide","Owner (full access)","how do i add a staff login","To add a staff login (Owner / Admin):
+• Go to Settings › Staff logins
+• Press Add login, enter the name, username and password
+• Tick the tabs that person may open – they will only see those."
+"stock","Owner (full access)","can you check whether we have bearings","No – we have no SKF 6205 Ball Bearing in stock – that’s below the reorder level of 20, time to reorder."
+"purchase_orders","Purchase Manager with tabs: Buying, Receiving goods, Your own activity","any pending purchase orders?","Yes – 6 purchase orders are still pending delivery, worth ₹79,060 in total. 1 of them is partly received.
+
+• PO/26-27/0001 from Bharat Steel & Alloys Pvt Ltd – ₹57,230
+• PO/26-27/0002 from Unverified New Traders – ₹10,030 (partly received)
+• PO/26-27/0003 from Unverified New Traders – ₹8,142
+• PO/26-27/0004 from shanmugam industries – ₹0
+• PO/26-27/0005 from SkillStar – ₹0
+• PO/26-27/0006 from SkillStar – ₹3,658
+
+When the goods arrive, check them in under Receiving goods."
+"access refused","Purchase Manager with tabs: Buying, Receiving goods, Your own activity","sales this month","Sorry, your login doesn’t include Sales, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+"access refused","Purchase Manager with tabs: Buying, Receiving goods, Your own activity","show staff logins","Sorry, your login doesn’t include Staff logins, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+"sales","Manager with tabs: Sales, Your own activity","sales this month","This month we sold ₹325 from 1 invoice (GST ₹49.5).
+• SI/26-27/0001 – Sukesh, ₹325 (05/12/2026)"
+"access refused","Manager with tabs: Sales, Your own activity","how much do we owe vendors?","Sorry, your login doesn’t include Buying, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+"access refused","Manager with tabs: Sales, Your own activity","which vendor sent damaged goods","Sorry, your login doesn’t include Buying, so I can’t show that. Ask the Owner or Admin to give your login that tab."
+"activity","Manager with tabs: Sales, Your own activity","what did I do today?","No work has been recorded today by Sales Staff."

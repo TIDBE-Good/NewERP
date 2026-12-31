@@ -5,7 +5,9 @@ import { api } from './api';
 import { ExpiryHint, useExpiry } from './Expiry';
 import { fullAddress } from './states';
 import { calcPurchase, MAX_ROUND_OFF, r2 } from '../shared/purchaseCalc';
-import { DateField } from './DateField';
+import { DateField, MonthField } from './DateField';
+import { expiryText } from '../shared/expiryMonth';
+import { KeyboardSelect } from './KeyboardSelect';
 
 const COMPANY_STATE_CODE = '27';
 /** Invoice type the supplier bills on – set in the quotation, picked again in the purchase entry. */
@@ -43,24 +45,25 @@ const cell = 'w-full rounded border border-transparent bg-transparent px-1.5 py-
 
 /** Purchase entry window – supplier bill with items, GST, freight, round-off and net payable. */
 export function PurchaseEntryModal({
-  vendors, products: baseProducts, quotations = [], onClose, onSaved, onProductAdded, editId = null,
+  vendors, products: baseProducts, balances = [], quotations = [], onClose, onSaved, onProductAdded, editId = null,
 }: {
   /** Set to open a saved entry for editing */
   editId?: number | null;
   vendors: any[];
   products: any[];
+  balances?: any[];
   pos?: any[];
   quotations?: any[];
   onProductAdded?: (p: any) => void;
   onClose: () => void;
   onSaved: (entry: any) => void;
 }) {
-  const [h, setH] = useState({ date: today(), invoice_no: '', invoice_date: today(), vendor_id: '', payment_mode: 'CREDIT', bill_amount: '' });
+  const [h, setH] = useState({ date: today(), invoice_no: '', invoice_date: today(), vendor_id: '', payment_mode: '', credit_days: '15', bill_amount: '' });
   const [rows, setRows] = useState<Row[]>([{ ...EMPTY_ROW }]);
   // shortest expiry of each product already in stock – shown under the product on each line
   const expiry = useExpiry(1);
   const expiryOf = (pid?: number | string) => (expiry?.products as any[] | undefined)?.find((x) => String(x.product_id) === String(pid));
-  const [extra, setExtra] = useState({ cess: '', discount: '', freight: '', tcs: '' });
+  const [extra, setExtra] = useState({ discount: '', freight: '', tcs: '' });
   /** Round off typed by hand ('' = automatic, to the nearest rupee) */
   const [roundOff, setRoundOff] = useState('');
   const [balance, setBalance] = useState<number | null>(null);
@@ -85,7 +88,7 @@ export function PurchaseEntryModal({
       setNextNo(e.number);
       setH({
         date: e.date, invoice_no: e.invoice_no, invoice_date: e.invoice_date, vendor_id: String(e.vendor_id),
-        payment_mode: e.payment_mode, bill_amount: String(e.bill_amount ?? e.net_payable),
+        payment_mode: e.payment_mode, credit_days: String(e.credit_days ?? 15), bill_amount: String(e.bill_amount ?? e.net_payable),
       });
       setRows([
         ...e.lines.map((l: any): Row => ({
@@ -96,7 +99,7 @@ export function PurchaseEntryModal({
         })),
       ]);
       const ex = (n: number) => (n ? String(n) : '');
-      setExtra({ cess: ex(e.cess), discount: ex(e.discount), freight: ex(e.freight), tcs: ex(e.tcs) });
+      setExtra({ discount: ex(e.discount), freight: ex(e.freight), tcs: ex(e.tcs) });
       // Keep a hand-typed round off: it is one when it differs from the automatic one
       const auto = Math.round(e.invoice_value - e.round_off) - (e.invoice_value - e.round_off);
       setRoundOff(Math.abs(r2(auto) - e.round_off) > 0.001 ? String(e.round_off) : '');
@@ -140,13 +143,25 @@ export function PurchaseEntryModal({
     if (h.vendor_id) api(`/api/vendors/${h.vendor_id}/balance`).then((r) => setBalance(r.balance)).catch(() => setBalance(null));
   }, [h.vendor_id]);
 
+  // Supplier selection unlocks Invoice No. React commits that enabled state
+  // after KeyboardSelect handles Enter, so focus it from the committed render.
+  useEffect(() => {
+    if (!h.vendor_id) return;
+    const invoiceNo = formRef.current?.querySelector<HTMLInputElement>('[data-seq="Invoice No."]');
+    if (invoiceNo && !invoiceNo.disabled) {
+      invoiceNo.focus({ preventScroll: true });
+      invoiceNo.select();
+    }
+  }, [h.vendor_id]);
+
   const productOf = (id: string) => products.find((p) => String(p.id) === id);
+  const stockOf = (productId: number | string) => balances.reduce((sum, b) => sum + (String(b.product_id) === String(productId) ? Number(b.qty) || 0 : 0), 0);
   const roundOffManual = roundOff.trim() !== '' && roundOff.trim() !== '-' && !Number.isNaN(Number(roundOff));
   const roundOffBad = roundOffManual && Math.abs(Number(roundOff)) > MAX_ROUND_OFF;
   const usedRows = rows.filter((r) => r.product_id || r.description.trim());
   const t = useMemo(() => calcPurchase({
     inter_state: interState,
-    cess: num(extra.cess), discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
+    discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
     round_off: roundOffManual ? Number(roundOff) : null,
     lines: rows.map((r) => ({
       qty: num(r.qty), rate: num(r.rate), gst_rate: num(r.gst_rate),
@@ -157,14 +172,14 @@ export function PurchaseEntryModal({
   const billDiff = r2(num(h.bill_amount) - t.net_payable);
   const billState: 'empty' | 'ok' | 'bad' = h.bill_amount.trim() === '' ? 'empty' : Math.abs(billDiff) < 0.005 ? 'ok' : 'bad';
 
-  // Fill in order: Supplier → Invoice No. → Invoice Dt. → Invoice Type → Bill Amount → items.
+  // Keyboard flow: Supplier → Invoice No. → Invoice Dt. → Invoice Type → Bill Amount → items.
   // Each box opens only when the one before it is done. (Purchase Dt. is today's date and can be changed any time.)
   const g = {
     invoiceNo: !!h.vendor_id,
     invoiceDt: !!h.vendor_id && !!h.invoice_no.trim(),
   };
   const afterDates = g.invoiceDt && !!h.invoice_date && !!h.date;
-  const g2 = { type: afterDates, bill: afterDates };
+  const g2 = { type: afterDates, bill: afterDates && !!h.payment_mode };
   const headerDone = g2.bill && h.bill_amount.trim() !== '';
   const rowDone = (r: Row) => !!(r.product_id || r.description.trim()) && r.qty !== '' && Number(r.qty) > 0 && r.rate !== '';
   const rowOpen = (i: number) => headerDone && (i === 0 || rowDone(rows[i - 1]));
@@ -194,7 +209,7 @@ export function PurchaseEntryModal({
     const row = el.dataset.row != null ? Number(el.dataset.row) : -1;
     // Empty product on a later row = items finished → jump to the charges / Save
     if (el.dataset.seq === 'Product Name' && !v && row > 0 && rowDone(rows[row - 1])) {
-      const first = formRef.current?.querySelector<HTMLElement>('[data-seq="Cess"]');
+      const first = formRef.current?.querySelector<HTMLElement>('[data-seq="Disc"]');
       later(() => first?.focus());
       return;
     }
@@ -212,8 +227,12 @@ export function PurchaseEntryModal({
   // Type or pick the product name: a known product fills its own code; a new name gets a random item code
   const typeProduct = (i: number, name: string) => {
     const p = products.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
-    if (p) {
+    if (p && stockOf(p.id) > 0) {
       setRow(i, { product_id: String(p.id), description: p.name, code: '', unit: '', gst_rate: String(Math.round(p.gst_rate)), rate: rows[i].rate || String(Math.round(p.standard_cost)) });
+      return;
+    }
+    if (p) {
+      setRow(i, { product_id: '', description: p.name, code: '', unit: p.unit || 'PCS', gst_rate: String(Math.round(p.gst_rate)), rate: rows[i].rate || String(Math.round(p.standard_cost)) });
       return;
     }
     const taken = new Set<string>([...products.map((x) => String(x.sku).toUpperCase()), ...rows.filter((_, j) => j !== i).map((r) => r.code)]);
@@ -230,6 +249,10 @@ export function PurchaseEntryModal({
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
+    if (!h.payment_mode) { setErr('Choose an Invoice Type before continuing.'); return; }
+    if (h.payment_mode === 'CREDIT' && (!/^\d+$/.test(h.credit_days) || Number(h.credit_days) < 1 || Number(h.credit_days) > 365)) { setErr('Enter Credit Days from 1 to 365.'); return; }
+    const noStock = usedRows.find((r) => { const p = products.find((x) => x.name.trim().toLowerCase() === r.description.trim().toLowerCase()); return p && stockOf(p.id) <= 0; });
+    if (noStock) { setErr(`${noStock.description} is out of stock and cannot be selected.`); return; }
     if (!usedRows.length) { setErr('Add at least one item.'); return; }
     if (roundOffBad) { setErr(`Round off can be at most ₹${MAX_ROUND_OFF} either way.`); return; }
     if (billState !== 'ok') {
@@ -242,10 +265,11 @@ export function PurchaseEntryModal({
         method: editId != null ? 'PUT' : 'POST',
         body: JSON.stringify({
           payment_mode: h.payment_mode,
+          credit_days: h.payment_mode === 'CREDIT' ? Number(h.credit_days || 15) : null,
           bill_amount: num(h.bill_amount),
           date: h.date, invoice_no: h.invoice_no, invoice_date: h.invoice_date,
           vendor_id: Number(h.vendor_id),
-          cess: num(extra.cess), discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
+          discount: num(extra.discount), freight: num(extra.freight), tcs: num(extra.tcs),
           round_off: roundOffManual ? r2(Number(roundOff)) : null,
           lines: usedRows.map((r) => ({
             product_id: r.product_id ? Number(r.product_id) : null,
@@ -285,7 +309,7 @@ export function PurchaseEntryModal({
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-label={editId != null ? 'Edit purchase entry' : 'New purchase entry'}>
       <form ref={formRef} onSubmit={save} onKeyDown={onEnter} className="w-full max-w-7xl rounded-xl bg-white dark:bg-slate-900 shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{editId != null ? `Edit Purchase Entry – ${nextNo}` : 'Purchase Entry'}</h2>
@@ -306,10 +330,16 @@ export function PurchaseEntryModal({
 
           <div className="space-y-2">
             <label className="grid grid-cols-[90px_1fr] items-center gap-2"><span className={lbl}>Supplier *</span>
-              <select className={inp} value={h.vendor_id} onChange={(e) => pickVendor(e.target.value)} required data-seq="Supplier" data-order="1" data-req="1" autoFocus>
-                <option value="">Select supplier…</option>
-                {activeVendors.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.code})</option>)}
-              </select></label>
+              <KeyboardSelect
+                className={inp}
+                ariaLabel="Supplier"
+                placeholder="Select supplier…"
+                value={h.vendor_id}
+                onChange={pickVendor}
+                autoFocus
+                advanceTo='[data-seq="Invoice No."]'
+                options={activeVendors.map((v) => ({ value: String(v.id), label: `${v.name} (${v.code})` }))}
+              /></label>
             {info("Address", vendor ? fullAddress(vendor) : '')}
             {info("Contact No.", vendor?.phone || vendor?.email)}
             {info("GSTIN", vendor ? vendor.gstin || 'Not registered (manual entry)' : '')}
@@ -318,14 +348,29 @@ export function PurchaseEntryModal({
           <div className="space-y-2">
             {info("A/c Balance", balance == null ? '' : `₹${money(balance)} Cr.`)}
             {info("Tax Type", vendor ? (interState ? 'Inter State (IGST)' : 'Intra State (CGST + SGST)') : '')}
-            <label className="grid grid-cols-[90px_1fr] items-center gap-2"><span className={lbl}>Invoice Type *</span>
-              <select className={inp} value={h.payment_mode} onChange={(e) => setH({ ...h, payment_mode: e.target.value })} required disabled={!g2.type} data-seq="Invoice Type" data-order="4" data-req="1">
-                {INVOICE_TYPES.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
-              </select></label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="min-w-0 space-y-1"><span className={lbl}>Invoice Type *</span>
+                <KeyboardSelect
+                  className={inp}
+                  ariaLabel="Invoice Type"
+                  placeholder="Select invoice type…"
+                  disabled={!g2.type}
+                  requiredChoice
+                  value={h.payment_mode}
+                  onChange={(v) => setH({ ...h, payment_mode: v })}
+                  options={INVOICE_TYPES.map((t) => ({ value: t.v, label: t.l }))}
+                /></label>
+              <label className="min-w-0 space-y-1"><span className={lbl}>Credit Days{h.payment_mode === 'CREDIT' ? ' *' : ''}</span>
+                <span className="relative block">
+                  <input className={`${inp} pr-12`} type="number" min="1" max="365" step="1" value={h.credit_days} onChange={(e) => setH({ ...h, credit_days: e.target.value.replace(/\D/g, '') })} aria-label="Credit days" required={h.payment_mode === 'CREDIT'} disabled={!g2.type || h.payment_mode !== 'CREDIT'} data-seq="Credit Days" data-order="5" data-req={h.payment_mode === 'CREDIT' ? '1' : undefined} />
+                  <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-slate-500 dark:text-slate-400">days</span>
+                </span>
+              </label>
+            </div>
             <label className="grid grid-cols-[90px_1fr] items-center gap-2"><span className={lbl}>Bill Amount *</span>
               <input className={`${inp} text-right tabular-nums ${billState === 'bad' ? '!border-red-500' : billState === 'ok' ? '!border-emerald-500' : ''}`}
                 type="number" step="0.01" min="0" value={h.bill_amount} placeholder="Total on supplier's bill"
-                onChange={(e) => setH({ ...h, bill_amount: e.target.value })} required disabled={!g2.bill} data-seq="Bill Amount" data-order="5" data-req="1" /></label>
+                onChange={(e) => setH({ ...h, bill_amount: e.target.value })} required disabled={!g2.bill} data-seq="Bill Amount" data-order="6" data-req="1" /></label>
             {billState === 'ok' && <p className="text-right text-xs font-medium text-emerald-600 dark:text-emerald-400">✓ Matches the total purchase amount</p>}
             {billState === 'bad' && <p className="text-right text-xs font-medium text-red-600 dark:text-red-400">Difference ₹{money(Math.abs(billDiff))} – total is ₹{money(t.net_payable)}</p>}
           </div>
@@ -368,7 +413,9 @@ export function PurchaseEntryModal({
                       {p?.sku ?? r.code}
                       {!p && r.code && <span className="ml-1 rounded bg-emerald-100 dark:bg-emerald-900/50 px-1 font-sans text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">NEW</span>}
                     </td>
-                    <td><ProductPicker products={products} value={r.description} disabled={!open} placeholder={open ? 'Press Enter or type…' : ''}
+                    <td><ProductPicker products={products} value={r.description} disabled={!open} allowNew={false} placeholder={open ? 'Select a product or press F3 to add one…' : ''}
+                      note={(x) => `In stock: ${Number(stockOf(x.id).toFixed(3))} ${x.unit || ''}`.trim()}
+                      isDisabled={(x) => stockOf(x.id) <= 0}
                       onType={(v) => typeProduct(i, v)}
                       onPick={(el, name) => { typeProduct(i, name); setErr(null); later(() => focusNext(el)); }}
                       seqProps={seq('Product Name', i === 0 ? { 'data-req': '1' } : {})} />
@@ -377,7 +424,7 @@ export function PurchaseEntryModal({
                       )}
                       {p && <ExpiryHint info={expiryOf(p.id)} unit={p.unit} />}</td>
                     <td><input className={cell} value={r.batch} onChange={(e) => setRow(i, { batch: e.target.value.toUpperCase() })} maxLength={40} aria-label={`Batch no row ${i + 1}`} disabled={!(open && req)} {...seq('Batch No.')} /></td>
-                    <td><DateField className={`${cell} ${r.expiry && r.expiry <= h.invoice_date ? '!border-red-500 !text-red-600' : ''}`} value={r.expiry} min={h.invoice_date || undefined}
+                    <td><MonthField className={`${cell} ${r.expiry && r.expiry <= h.invoice_date ? '!border-red-500 !text-red-600' : ''}`} value={r.expiry} min={h.invoice_date || undefined}
                       onChange={(v) => setRow(i, { expiry: v })} aria-label={`Expiry row ${i + 1}`} disabled={!(open && req)}
                       title={r.expiry && r.expiry <= h.invoice_date ? 'Already expired on the invoice date' : undefined} {...seq('Expiry')} /></td>
                     <td className="px-1.5 text-slate-600 dark:text-slate-400">{p ? p.unit : r.code ? (
@@ -414,7 +461,6 @@ export function PurchaseEntryModal({
             {total("CGST", t.cgst)}
             {total("SGST", t.sgst)}
             {total("IGST", t.igst)}
-            {extraIn("Cess", "cess")}
             {extraIn("Disc", "discount")}
             {extraIn("Freight", "freight")}
           </div>
@@ -500,7 +546,7 @@ function NewProductForm({ products, onCancel, onSaved }: { products: any[]; onCa
 
   const row = 'grid grid-cols-[110px_1fr] items-center gap-2';
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 pt-20" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 pt-20" role="dialog" aria-modal="true" aria-label="Add product">
       <form onSubmit={save} className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">New Product</h3>
@@ -513,9 +559,14 @@ function NewProductForm({ products, onCancel, onSaved }: { products: any[]; onCa
             <input className={`${inp} font-mono`} value={code} placeholder="Made from the name, e.g. SS01" maxLength={20}
               onChange={(e) => { setCodeTouched(true); setF({ ...f, sku: e.target.value.toUpperCase() }); }} /></label>
           <label className={row}><span className={lbl}>Category *</span>
-            <select className={inp} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
-              {CATEGORIES.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
-            </select></label>
+            <KeyboardSelect
+              className={inp}
+              ariaLabel="Category"
+              placeholder="Select category…"
+              value={f.category}
+              onChange={(v) => setF({ ...f, category: v })}
+              options={CATEGORIES.map((c) => ({ value: c.v, label: c.l }))}
+            /></label>
           <label className={row}><span className={lbl}>Unit *</span>
             <input className={inp} value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value.toUpperCase() })} maxLength={10} placeholder="PCS, KG, SET…" required /></label>
           <div className="rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/30 p-2">
@@ -539,9 +590,14 @@ function NewProductForm({ products, onCancel, onSaved }: { products: any[]; onCa
           <label className={row}><span className={lbl}>HSN Code</span>
             <input className={inp} value={f.hsn_code} onChange={(e) => setF({ ...f, hsn_code: e.target.value.replace(/\D/g, '') })} maxLength={8} placeholder="Optional, 4–8 digits" /></label>
           <label className={row}><span className={lbl}>GST %</span>
-            <select className={inp} value={f.gst_rate} onChange={(e) => setF({ ...f, gst_rate: e.target.value })}>
-              {['0', '5', '12', '18', '28'].map((g) => <option key={g} value={g}>{g}%</option>)}
-            </select></label>
+            <KeyboardSelect
+              className={inp}
+              ariaLabel="GST %"
+              placeholder="18%"
+              value={f.gst_rate}
+              onChange={(v) => setF({ ...f, gst_rate: v })}
+              options={['0', '5', '12', '18', '28'].map((g) => ({ value: g, label: `${g}%` }))}
+            /></label>
           <label className={row}><span className={lbl}>Rate (₹)</span>
             <input className={inp} type="number" step="0.01" min="0" value={f.standard_cost} onChange={(e) => setF({ ...f, standard_cost: e.target.value })} placeholder="Usual purchase rate" /></label>
           {err && <p className="rounded border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-300">{err}</p>}
@@ -605,7 +661,7 @@ export function PurchaseEntryView({ entryId, onClose, onEdit }: { entryId: numbe
                 <tbody>
                   {e.lines.map((l: any) => (
                     <tr key={l.id} className="border-b border-slate-200 dark:border-slate-800">
-                      <td className="px-2 py-1.5">{l.line_no}</td><td className="px-2 font-mono text-xs">{l.item_code}</td><td className="px-2">{l.description}</td><td className="px-2 font-mono text-xs">{l.batch_no || '—'}</td><td className="px-2 whitespace-nowrap">{l.expiry_date ? dt(l.expiry_date) : '—'}</td><td className="px-2">{l.unit}</td>
+                      <td className="px-2 py-1.5">{l.line_no}</td><td className="px-2 font-mono text-xs">{l.item_code}</td><td className="px-2">{l.description}</td><td className="px-2 font-mono text-xs">{l.batch_no || '—'}</td><td className="px-2 whitespace-nowrap">{l.expiry_date ? expiryText(l.expiry_date) : '—'}</td><td className="px-2">{l.unit}</td>
                       <td className="px-2 text-right tabular-nums">{l.qty}</td><td className="px-2 text-right tabular-nums">{l.mrp ? money(l.mrp) : ''}</td>
                       <td className="px-2 text-right tabular-nums">{money(l.rate)}</td>
                       <td className="px-2 text-right tabular-nums">{l.disc_amt ? `${money(l.disc_amt)} (${l.disc_pct}%)` : ''}</td>
@@ -618,7 +674,7 @@ export function PurchaseEntryView({ entryId, onClose, onEdit }: { entryId: numbe
             <div className="ml-auto w-full max-w-xs text-slate-700 dark:text-slate-300">
               {tot('Taxable Amt', e.taxable_amount)}
               {e.cgst ? tot('CGST', e.cgst) : null}{e.sgst ? tot('SGST', e.sgst) : null}{e.igst ? tot('IGST', e.igst) : null}
-              {e.cess ? tot('Cess', e.cess) : null}{e.discount ? tot('Disc', -e.discount) : null}{e.freight ? tot('Freight', e.freight) : null}
+              {e.discount ? tot('Disc', -e.discount) : null}{e.freight ? tot('Freight', e.freight) : null}
               {e.round_off ? tot('Round Off', e.round_off) : null}
               {tot('Invoice Value', e.invoice_value)}
               {e.tcs ? tot('IT TCS', e.tcs) : null}
@@ -637,13 +693,15 @@ export function PurchaseEntryView({ entryId, onClose, onEdit }: { entryId: numbe
  * Enter (or typing / ↓) opens the list, ↑ ↓ move, Enter picks and goes to the next box, Esc closes.
  * A name that is not in the list can still be typed – it becomes a new product.
  */
-export function ProductPicker({ products, value, disabled, placeholder, onType, onPick, seqProps, allowNew = true, note }: {
+export function ProductPicker({ products, value, disabled, placeholder, onType, onPick, seqProps, allowNew = true, note, isDisabled }: {
   products: any[]; value: string; disabled: boolean; placeholder: string;
   onType: (v: string) => void; onPick: (el: HTMLInputElement, name: string) => void; seqProps: Record<string, string>;
   /** false = only products from the list (Sales); true = a typed name becomes a new product (Purchase) */
   allowNew?: boolean;
   /** extra text shown at the right of each product, e.g. stock */
   note?: (p: any) => string;
+  /** unavailable products remain visible but cannot be picked */
+  isDisabled?: (p: any) => boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -651,11 +709,16 @@ export function ProductPicker({ products, value, disabled, placeholder, onType, 
   const [hi, setHi] = useState(-1);
   const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
   const q = value.trim().toLowerCase();
-  // While the box still shows an exact product name, list everything; otherwise filter by name or item code
+  // Match product names from the beginning so a typed prefix only shows products starting with it.
   const exact = products.some((p) => p.name.toLowerCase() === q);
   const items = [...products]
-    .filter((p) => !q || exact || p.name.toLowerCase().includes(q) || String(p.sku).toLowerCase().includes(q))
+    .filter((p) => !q || p.name.toLowerCase().startsWith(q))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const isUnavailable = (p: any) => isDisabled?.(p) ?? false;
+  const firstAvailable = (start: number, direction: 1 | -1) => {
+    for (let i = start; i >= 0 && i < items.length; i += direction) if (!isUnavailable(items[i])) return i;
+    return -1;
+  };
 
   const show = () => {
     const r = ref.current?.getBoundingClientRect();
@@ -681,17 +744,17 @@ export function ProductPicker({ products, value, disabled, placeholder, onType, 
   useEffect(() => {
     if (!typed.current) return;
     typed.current = false;
-    const k = items.findIndex((p) => p.name.toLowerCase() === q);
-    setHi(k >= 0 ? k : q ? 0 : -1);
+    const k = items.findIndex((p) => p.name.toLowerCase() === q && !isUnavailable(p));
+    setHi(k >= 0 ? k : q ? firstAvailable(0, 1) : -1);
   }, [value]);
-  const pick = (p: any) => { setOpen(false); setHi(-1); onPick(ref.current!, p.name); };
+  const pick = (p: any) => { if (isUnavailable(p)) return; setOpen(false); setHi(-1); onPick(ref.current!, p.name); };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (!open) { show(); setHi(0); return; }
+      if (!open) { show(); setHi(firstAvailable(e.key === 'ArrowDown' ? 0 : items.length - 1, e.key === 'ArrowDown' ? 1 : -1)); return; }
       const d = e.key === 'ArrowDown' ? 1 : -1;
-      setHi((h) => Math.min(items.length - 1, Math.max(0, h + d)));
+      setHi((h) => firstAvailable(h < 0 ? (d > 0 ? 0 : items.length - 1) : h + d, d));
       return;
     }
     if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); return; }
@@ -699,8 +762,9 @@ export function ProductPicker({ products, value, disabled, placeholder, onType, 
     if (open && hi >= 0 && items[hi]) { e.preventDefault(); e.stopPropagation(); pick(items[hi]); return; }
     // Empty box: Enter shows the list (nothing highlighted – use ↓ ↑). Enter again without choosing = on later rows, items finished → charges
     if (!value.trim() && !open) { e.preventDefault(); e.stopPropagation(); show(); setHi(-1); return; }
-    // Typed text that is not a product: Purchase makes a new product; Sales must pick from the list
-    if (!allowNew && value.trim() && !exact) { e.preventDefault(); e.stopPropagation(); show(); setHi(items.length ? 0 : -1); return; }
+    // Unknown names stay in the picker; create products with F3 from Purchase Entry.
+    if (exact && isUnavailable(products.find((p) => p.name.toLowerCase() === q))) { e.preventDefault(); e.stopPropagation(); show(); setHi(-1); return; }
+    if (!allowNew && value.trim() && !exact) { e.preventDefault(); e.stopPropagation(); show(); setHi(firstAvailable(0, 1)); return; }
     setOpen(false); // typed name / exact name: the form's Enter moves on
   };
 
@@ -717,12 +781,12 @@ export function ProductPicker({ products, value, disabled, placeholder, onType, 
           className="z-[70] max-h-64 overflow-y-auto rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-1 text-sm shadow-xl">
           {items.length === 0 ? (
             <div className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
-              {!allowNew ? 'No product matches – check the name' : value.trim() ? <>Not in the list – press Enter to add “{value.trim()}” as a new product</> : 'No products yet – type a name or press F3'}
+              {!allowNew ? (value.trim() ? 'No matching product – press F3 to add it' : 'No products yet – press F3 to add a product') : value.trim() ? <>Not in the list – press Enter to add “{value.trim()}” as a new product</> : 'No products yet – type a name or press F3'}
             </div>
           ) : items.map((p, k) => (
-            <div key={p.id} data-i={k} role="option" aria-selected={k === hi}
-              onMouseDown={(e) => { e.preventDefault(); pick(p); }} onMouseEnter={() => setHi(k)}
-              className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-1.5 ${k === hi ? 'bg-indigo-600 text-white' : 'text-slate-800 dark:text-slate-200'}`}>
+            <div key={p.id} data-i={k} role="option" aria-disabled={isUnavailable(p)} aria-selected={k === hi}
+              onMouseDown={(e) => { e.preventDefault(); pick(p); }} onMouseEnter={() => { if (!isUnavailable(p)) setHi(k); }}
+              className={`flex items-center justify-between gap-3 px-3 py-1.5 ${isUnavailable(p) ? 'cursor-not-allowed text-slate-400 dark:text-slate-600' : `cursor-pointer ${k === hi ? 'bg-indigo-600 text-white' : 'text-slate-800 dark:text-slate-200'}`}`}>
               <span className="truncate">{p.name}</span>
               <span className={`shrink-0 font-mono text-xs ${k === hi ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'}`}>{p.sku} · {p.unit}{note ? ` · ${note(p)}` : ''}</span>
             </div>

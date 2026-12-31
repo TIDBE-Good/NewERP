@@ -124,6 +124,16 @@ export function costRates(db: Db): Record<number, { last_rate: number; avg_rate:
     `SELECT l.product_id, l.qty, l.taxable, e.date, e.id AS entry_id
      FROM purchase_entry_lines l JOIN purchase_entries e ON e.id = l.entry_id WHERE l.qty > 0 ORDER BY e.date, e.id, l.line_no`,
   ).all() as any[];
+  // Made in-house (manufacturing journal): the effective rate counts as the buying cost too
+  const hasMfg = !!db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mfg_journals'`).get();
+  if (hasMfg) {
+    rows.push(...(db.prepare(
+      `SELECT product_id, qty, primary_cost AS taxable, date, id AS entry_id FROM mfg_journals
+       UNION ALL
+       SELECT l.product_id, l.qty, l.amount AS taxable, j.date, j.id FROM mfg_journal_lines l JOIN mfg_journals j ON j.id = l.journal_id WHERE l.kind = 'BYPRODUCT'`,
+    ).all() as any[]));
+    rows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }
   const out: Record<number, { last_rate: number; avg_rate: number; last_date: string; q: number; v: number }> = {};
   for (const r of rows) {
     const x = out[r.product_id] ?? { last_rate: 0, avg_rate: 0, last_date: '', q: 0, v: 0 };
@@ -352,7 +362,7 @@ export function getSalesReturn(db: Db, id: number) {
             c.state_code AS customer_state_code, c.address AS customer_address, c.pincode AS customer_pincode
      FROM sales_returns r JOIN sales_invoices s ON s.id = r.invoice_id JOIN customers c ON c.id = r.customer_id WHERE r.id = ?`,
   ).get(id) as any;
-  if (!r) throw new AppError(404, 'NOT_FOUND', 'Sales return not found.');
+  if (!r) throw new AppError(404, 'NOT_FOUND', 'Debit note not found.');
   r.reason_label = RETURN_REASONS[r.reason_code as keyof typeof RETURN_REASONS] ?? r.reason_code;
   r.lines = db.prepare(
     `SELECT rl.*, l.description, l.unit, l.rate, l.gst_rate, p.sku AS item_code, p.hsn_code

@@ -172,7 +172,7 @@ export function getPurchaseReturn(db: Db, id: number) {
             v.address AS vendor_address, v.state_code AS vendor_state_code
      FROM purchase_returns r JOIN purchase_entries e ON e.id = r.entry_id JOIN vendors v ON v.id = r.vendor_id WHERE r.id = ?`,
   ).get(id) as any;
-  if (!r) throw new AppError(404, 'NOT_FOUND', 'Purchase return not found.');
+  if (!r) throw new AppError(404, 'NOT_FOUND', 'Credit note not found.');
   r.lines = db.prepare(
     `SELECT rl.*, p.sku, p.name AS product_name, p.unit, COALESCE(NULLIF(p.hsn_code, ''), '') AS hsn_code
      FROM purchase_return_lines rl JOIN products p ON p.id = rl.product_id WHERE rl.return_id = ? ORDER BY rl.id`,
@@ -281,7 +281,7 @@ function ledgerRows(db: Db, vendorId: number): LedgerRow[] {
   const rets = db.prepare(
     `SELECT r.id, r.number, r.date, r.total, r.reason, e.number AS entry_number FROM purchase_returns r JOIN purchase_entries e ON e.id = r.entry_id WHERE r.vendor_id = ?`,
   ).all(vendorId) as any[];
-  for (const r of rets) rows.push({ date: r.date, seq: 3, type: 'RETURN', number: r.number, ref_id: r.id, particulars: `Purchase return against ${r.entry_number} – ${r.reason}`, debit: round2(r.total), credit: 0 });
+  for (const r of rets) rows.push({ date: r.date, seq: 3, type: 'RETURN', number: r.number, ref_id: r.id, particulars: `Credit note (goods returned) against ${r.entry_number} – ${r.reason}`, debit: round2(r.total), credit: 0 });
   const pays = db.prepare(
     `SELECT p.id, p.number, p.date, p.amount, p.mode, p.reference, e.number AS entry_number FROM supplier_payments p LEFT JOIN purchase_entries e ON e.id = p.entry_id WHERE p.vendor_id = ?`,
   ).all(vendorId) as any[];

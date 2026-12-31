@@ -9,57 +9,66 @@ import { AppError } from './validators.js';
 export function migrateReports(db: Db): void {
   const cols = new Set((db.prepare(`PRAGMA table_info(audit_logs)`).all() as Array<{ name: string }>).map((c) => c.name));
   if (!cols.has('done_by')) db.exec(`ALTER TABLE audit_logs ADD COLUMN done_by TEXT`);
+  // role of the person (for the Owner / Admin notifications of employee actions)
+  if (!cols.has('done_role')) db.exec(`ALTER TABLE audit_logs ADD COLUMN done_role TEXT`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at)`);
 }
 
 /** Section of the ERP each action belongs to, in screen order. */
 export const SECTIONS = [
-  '0 Masters',
-  '1A Vendors',
-  '1B Quotations',
-  '1B Purchase entry',
-  '1C Purchase orders',
-  '1D Purchase returns',
-  '1E Supplier payments',
-  '1 Supplier invoices',
-  '2A Receive goods',
-  '3A Production orders',
-  '3B Quality checks',
-  '3C Finish production',
-  '4A Move stock',
-  '4B Vendor returns',
-  '4C Stock adjustment (Admin)',
-  '5 Customers',
-  '5 Sales',
-  '5 Estimates',
-  '5 Sales returns',
+  'Masters',
+  'Staff logins',
+  'Vendors',
+  'Quotations',
+  'Purchase entry',
+  'Purchase orders',
+  'Credit notes',
+  'Supplier payments',
+  'Supplier invoices',
+  'Receive goods',
+  'Production (manufacturing journal)',
+  'Production orders',
+  'Quality checks',
+  'Finish production',
+  'Move stock',
+  'Vendor returns',
+  'Stock adjustment (Admin)',
+  'Customers',
+  'Sales',
+  'Estimates',
+  'Debit notes',
   'Other',
 ] as const;
 
-function sectionOf(action: string, entityType: string): string {
-  if (entityType === 'product') return '0 Masters';
-  if (entityType === 'vendor') return '1A Vendors';
-  if (entityType === 'quotation') return '1B Quotations';
-  if (entityType === 'purchase_entry') return '1B Purchase entry';
-  if (entityType === 'purchase_order') return '1C Purchase orders';
-  if (entityType === 'purchase_return') return '1D Purchase returns';
-  if (entityType === 'supplier_payment') return '1E Supplier payments';
-  if (entityType === 'supplier_invoice') return '1 Supplier invoices';
-  if (entityType === 'grn' || entityType === 'grn_line') return '2A Receive goods';
-  if (action.startsWith('SFG_QC')) return '3B Quality checks';
-  if (action === 'COMPLETE_MO') return '3C Finish production';
-  if (entityType === 'production_order') return '3A Production orders';
-  if (entityType === 'stock_reallocation') return '4A Move stock';
-  if (entityType === 'vendor_return') return '4B Vendor returns';
-  if (entityType === 'stock_adjustment') return '4C Stock adjustment (Admin)';
-  if (entityType === 'customer') return '5 Customers';
-  if (entityType === 'sales_invoice') return '5 Sales';
-  if (entityType === 'sales_estimate') return '5 Estimates';
-  if (entityType === 'sales_return') return '5 Sales returns';
+export function sectionOf(action: string, entityType: string): string {
+  if (entityType === 'product') return 'Masters';
+  if (entityType === 'app_user') return 'Staff logins';
+  if (entityType === 'vendor') return 'Vendors';
+  if (entityType === 'quotation') return 'Quotations';
+  if (entityType === 'purchase_entry') return 'Purchase entry';
+  if (entityType === 'purchase_order') return 'Purchase orders';
+  if (entityType === 'purchase_return') return 'Credit notes';
+  if (entityType === 'supplier_payment') return 'Supplier payments';
+  if (entityType === 'supplier_invoice') return 'Supplier invoices';
+  if (entityType === 'grn' || entityType === 'grn_line') return 'Receive goods';
+  if (entityType === 'mfg_journal' || entityType === 'mfg_bom') return 'Production (manufacturing journal)';
+  if (action.startsWith('SFG_QC')) return 'Quality checks';
+  if (action === 'COMPLETE_MO') return 'Finish production';
+  if (entityType === 'production_order') return 'Production orders';
+  if (entityType === 'stock_reallocation') return 'Move stock';
+  if (entityType === 'vendor_return') return 'Vendor returns';
+  if (entityType === 'stock_adjustment') return 'Stock adjustment (Admin)';
+  if (entityType === 'customer') return 'Customers';
+  if (entityType === 'sales_invoice') return 'Sales';
+  if (entityType === 'sales_estimate') return 'Estimates';
+  if (entityType === 'sales_return') return 'Debit notes';
   return 'Other';
 }
 
 const ACTION_LABEL: Record<string, string> = {
+  CREATE_USER: 'Staff login created',
+  UPDATE_USER: 'Staff login changed',
+  DELETE_USER: 'Staff login deleted',
   CREATE_PRODUCT: 'Product added',
   RECODE_PRODUCT: 'Item code changed',
   VERIFY_VENDOR: 'Vendor verified',
@@ -74,7 +83,7 @@ const ACTION_LABEL: Record<string, string> = {
   CREATE_PURCHASE_ENTRY: 'Purchase bill entered',
   RECEIVE_PURCHASE_ENTRY: 'Goods checked & sent to warehouse',
   UPDATE_PURCHASE_ENTRY: 'Purchase bill edited',
-  CREATE_PURCHASE_RETURN: 'Purchase return (debit note)',
+  CREATE_PURCHASE_RETURN: 'Credit note (goods returned)',
   SUPPLIER_PAYMENT: 'Payment made to supplier',
   ISSUE_PO: 'Purchase order issued',
   VERIFY_INVOICE: 'Supplier invoice verified',
@@ -96,14 +105,18 @@ const ACTION_LABEL: Record<string, string> = {
   CREATE_ESTIMATE: 'Estimate made',
   CONVERT_ESTIMATE: 'Estimate converted to sale',
   CANCEL_ESTIMATE: 'Estimate cancelled',
-  CREATE_SALES_RETURN: 'Sales return / credit note',
+  CREATE_SALES_RETURN: 'Debit note (goods back from customer)',
+  CREATE_MFG_JOURNAL: 'Manufacturing journal – product made',
+  UPDATE_MFG_JOURNAL: 'Production bill edited',
+  DELETE_MFG_JOURNAL: 'Production bill deleted',
+  CREATE_BOM: 'BOM saved',
   ADMIN_STOCK_ADD: 'Stock added by Admin',
   ADMIN_STOCK_REMOVE: 'Stock removed by Admin',
 };
-const actionLabel = (a: string) => ACTION_LABEL[a] ?? a.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+export const actionLabel = (a: string) => ACTION_LABEL[a] ?? a.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
 /** Document number and amount for the record an activity refers to. */
-function lookup(db: Db, entityType: string, id: number): { reference: string; amount: number | null } {
+export function lookup(db: Db, entityType: string, id: number): { reference: string; amount: number | null } {
   const q = (sql: string) => {
     try { return db.prepare(sql).get(id) as any; } catch { return undefined; }
   };
@@ -125,13 +138,15 @@ function lookup(db: Db, entityType: string, id: number): { reference: string; am
     case 'sales_invoice': r = q(`SELECT s.number || ' – ' || c.name AS reference, s.net_receivable AS amount FROM sales_invoices s JOIN customers c ON c.id = s.customer_id WHERE s.id = ?`); break;
     case 'sales_estimate': r = q(`SELECT e.number || ' – ' || c.name AS reference, e.total AS amount FROM sales_estimates e JOIN customers c ON c.id = e.customer_id WHERE e.id = ?`); break;
     case 'sales_return': r = q(`SELECT r.number || ' – ' || c.name AS reference, r.total AS amount FROM sales_returns r JOIN customers c ON c.id = r.customer_id WHERE r.id = ?`); break;
+    case 'mfg_journal': r = q(`SELECT j.number || ' – ' || j.qty || ' ' || p.unit || ' ' || p.name AS reference, j.effective_cost AS amount FROM mfg_journals j JOIN products p ON p.id = j.product_id WHERE j.id = ?`); break;
+    case 'mfg_bom': r = q(`SELECT 'BOM ' || name AS reference, NULL AS amount FROM mfg_boms WHERE id = ?`); break;
     case 'stock_adjustment': r = q(`SELECT a.number || ' – ' || p.name AS reference, a.value AS amount FROM stock_adjustments a JOIN products p ON p.id = a.product_id WHERE a.id = ?`); break;
     case 'vendor_return': r = q(`SELECT number || ' / ' || debit_note_no AS reference, total_amount AS amount FROM vendor_returns WHERE id = ?`); break;
   }
   return { reference: r?.reference ?? `#${id}`, amount: r?.amount ?? null };
 }
 
-const MONEY_ACTIONS = new Set(['CREATE_QUOTATION', 'ISSUE_PO', 'CREATE_PURCHASE_ENTRY', 'VERIFY_INVOICE', 'VENDOR_RETURN', 'CREATE_SALES_INVOICE', 'ADMIN_STOCK_ADD', 'ADMIN_STOCK_REMOVE', 'CREATE_ESTIMATE', 'CREATE_SALES_RETURN']);
+const MONEY_ACTIONS = new Set(['CREATE_QUOTATION', 'ISSUE_PO', 'CREATE_PURCHASE_ENTRY', 'VERIFY_INVOICE', 'VENDOR_RETURN', 'CREATE_SALES_INVOICE', 'ADMIN_STOCK_ADD', 'ADMIN_STOCK_REMOVE', 'CREATE_ESTIMATE', 'CREATE_SALES_RETURN', 'CREATE_MFG_JOURNAL']);
 
 export function dailyReport(db: Db, date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError(400, 'INVALID_DATE', 'Choose a valid date.');

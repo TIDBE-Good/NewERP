@@ -59,7 +59,7 @@ export function useProductCosts(refreshKey: unknown | null) {
 }
 
 /** Product cost comparison: legend + one row per product, expandable to every purchase. */
-export function ProductCostCompare({ costs, code = '1C' }: { costs: any; code?: string }) {
+export function ProductCostCompare({ costs }: { costs: any }) {
   const [open, setOpen] = useState<number | null>(null);
   const [filter, setFilter] = useState<CostTier | ''>('');
   if (!costs) return null;
@@ -71,7 +71,6 @@ export function ProductCostCompare({ costs, code = '1C' }: { costs: any; code?: 
     <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <header className="border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50 sm:px-5">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          <span className="rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">{code}</span>
           Product buying cost
         </h2>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">

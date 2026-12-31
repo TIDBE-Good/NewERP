@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, CheckCircle2, Clock, FileText, Printer, ShieldCheck, UserPlus, X, XCircle } from 'lucide-react';
 import { api, getPmName, getRoleName, isApprover, ROLE_LABEL, setPmName, type Role } from './api';
+import { topModal } from './arrowNav';
+import { KeyboardSelect } from './KeyboardSelect';
 import { STATES, fullAddress, stateName } from './states';
 
 // ============================================================================
 // Shared bits
 // ============================================================================
 export const STATUS_INFO: Record<string, { label: string; cls: string }> = {
-  PENDING_APPROVAL: { label: 'Waiting for manager approval', cls: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200' },
+  PENDING_APPROVAL: { label: 'Waiting for Owner approval', cls: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200' },
   APPROVED: { label: 'Approved – send to vendor', cls: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200' },
   REJECTED: { label: 'Rejected', cls: 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200' },
   ACTIVE: { label: 'Active (sent to vendor)', cls: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200' },
@@ -81,7 +83,7 @@ export function gstinCheck(g: string): { ok: boolean | null; msg: string } {
   return { ok: true, msg: `✓ Valid GSTIN · State ${g.slice(0, 2)} · PAN ${g.slice(2, 12)}` };
 }
 
-function VendorFields({ d, set, disabled }: { d: VendorDraft; set: (d: VendorDraft) => void; disabled?: boolean }) {
+function VendorFields({ d, set, disabled, autoFocus }: { d: VendorDraft; set: (d: VendorDraft) => void; disabled?: boolean; autoFocus?: boolean }) {
   const f = (k: keyof VendorDraft) => ({ value: d[k], disabled, onChange: (e: React.ChangeEvent<any>) => set({ ...d, [k]: e.target.value }), className: inputCls });
   const official = d.registration_type === 'OFFICIAL';
   const req = (label: string, needed: boolean) => (needed ? `${label} *` : `${label} (optional)`);
@@ -94,10 +96,10 @@ function VendorFields({ d, set, disabled }: { d: VendorDraft; set: (d: VendorDra
           {([
             { t: 'OFFICIAL', title: 'Official', sub: 'GSTIN and PIN code required (PAN and state are filled from the GSTIN)' },
             { t: 'MANUAL', title: 'Manual entry', sub: 'Company name, phone, address, state and PIN code required' },
-          ] as const).map((o) => {
+          ] as const).map((o, idx) => {
             const on = d.registration_type === o.t;
             return (
-              <button key={o.t} type="button" role="radio" aria-checked={on} disabled={disabled}
+              <button key={o.t} type="button" role="radio" aria-checked={on} disabled={disabled} autoFocus={autoFocus && idx === 0}
                 onClick={() => set(o.t === 'MANUAL'
                   ? { ...d, registration_type: o.t, gstin: '', pan: d.gstin.length >= 12 && d.pan === d.gstin.slice(2, 12) ? '' : d.pan }
                   : { ...d, registration_type: o.t })}
@@ -122,12 +124,20 @@ function VendorFields({ d, set, disabled }: { d: VendorDraft; set: (d: VendorDra
           {d.gstin && (() => { const c = gstinCheck(d.gstin); return c.ok === null ? <span className="text-xs text-slate-400 dark:text-slate-500">{15 - d.gstin.length} more characters</span> : <span className={`text-xs font-medium ${c.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400'}`}>{c.msg}</span>; })()}
         </Field>
       )}
-      <Field label="State *" hint={official ? 'Filled from the GSTIN' : undefined}>
-        <select {...f('state_code')} disabled={disabled || official} required>
-          <option value="">Select state…</option>
-          {STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-          {d.state_code && !stateName(d.state_code) && <option value={d.state_code}>State code {d.state_code}</option>}
-        </select>
+      <Field label="State *" hint={official ? 'Filled from the GSTIN (you can change it)' : undefined}>
+        <KeyboardSelect
+          className={inputCls}
+          ariaLabel="State"
+          placeholder="Select state…"
+          disabled={disabled}
+          searchable
+          value={d.state_code}
+          onChange={(v) => set({ ...d, state_code: v })}
+          options={[
+            ...STATES.map((s) => ({ value: s.code, label: s.name })),
+            ...(d.state_code && !stateName(d.state_code) ? [{ value: d.state_code, label: `State code ${d.state_code}` }] : []),
+          ]}
+        />
       </Field>
       <Field label={req('PAN', false)} hint={official ? 'Filled from the GSTIN' : 'If the vendor has one'}><input {...f('pan')} placeholder="AABCU9603R" maxLength={10} /></Field>
       <Field label="Contact person"><input {...f('contact_person')} /></Field>
@@ -139,7 +149,49 @@ function VendorFields({ d, set, disabled }: { d: VendorDraft; set: (d: VendorDra
           placeholder="e.g. 411001" inputMode="numeric" pattern="[1-9][0-9]{5}" title="6-digit PIN code" maxLength={6} required />
       </Field>
       <Field label="Why do we need this vendor? *" hint="The manager reads this on the approval form" wide>
-        <textarea {...f('justification')} rows={2} required />
+        <textarea
+          {...f('justification')}
+          rows={2}
+          required
+          onKeyDown={(e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+            const ta = e.currentTarget;
+            const form = ta.form;
+            const focusSubmit = () => {
+              const btn = form?.querySelector<HTMLButtonElement>('button[type="submit"], button:not([type])');
+              if (!btn || btn.disabled) return;
+              e.preventDefault();
+              btn.focus();
+            };
+            const focusPrev = () => {
+              const fields = [...(form?.querySelectorAll<HTMLElement>('input, select, textarea') ?? [])]
+                .filter((el) => !(el as HTMLInputElement).disabled);
+              const idx = fields.indexOf(ta);
+              const prev = idx > 0 ? fields[idx - 1] : null;
+              if (!prev) return;
+              e.preventDefault();
+              prev.focus();
+              if (prev instanceof HTMLInputElement) {
+                try { prev.select(); } catch { /* ignore */ }
+              }
+            };
+
+            if (e.key === 'Enter' && !e.shiftKey) {
+              focusSubmit();
+              return;
+            }
+            if (e.shiftKey) return;
+
+            const val = ta.value;
+            const s = ta.selectionStart ?? 0;
+            const end = ta.selectionEnd ?? 0;
+            const allSelected = s === 0 && end === val.length;
+            if (e.key === 'ArrowDown' && !val.slice(end).includes('\n')) focusSubmit();
+            else if (e.key === 'ArrowRight' && (allSelected || (s === val.length && end === val.length))) focusSubmit();
+            else if (e.key === 'ArrowUp' && !val.slice(0, s).includes('\n')) focusPrev();
+            else if (e.key === 'ArrowLeft' && (allSelected || (s === 0 && end === 0))) focusPrev();
+          }}
+        />
       </Field>
     </div>
   );
@@ -160,38 +212,52 @@ export function VendorRegistration({
   const [showForm, setShowForm] = useState(false);
   const [pmName, setPmNameState] = useState(getPmName());
   const approver = isApprover(role);
+  // Owner has full access: approves AND can register vendors like the Purchase Manager
+  const canRegister = !approver || role === 'OWNER';
+
+  useEffect(() => {
+    if (!canRegister || showForm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'F5' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (topModal()) return;
+      e.preventDefault();
+      setShowForm(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canRegister, showForm]);
 
   return (
     <div className="space-y-4">
-      {/* Registration (Purchase Manager only) */}
-      {approver ? null : showForm ? (
+      {/* Registration (Purchase Manager, and the Owner) */}
+      {!canRegister ? null : showForm ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
               run(async () => {
-                setPmName(pmName);
+                if (role !== 'OWNER') setPmName(pmName); // Owner: name comes from the Owner sign-in
                 const form = await api('/api/vendors', { method: 'POST', body: JSON.stringify(draft) });
                 setDraft(EMPTY_DRAFT);
                 setShowForm(false);
                 openForm(form.vendor.id);
-              }, 'Vendor submitted. The approval form has been sent to the Owner / Manager.');
+              }, 'Vendor submitted. The approval form has been sent to the Owner.');
             }}
             className="space-y-3"
           >
-            <button type="button" onClick={() => setShowForm(false)} title="Back to vendor list" aria-label="Back to vendor list"
+            <button type="button" data-esc-back onClick={() => setShowForm(false)} title="Back to vendor list (Esc)" aria-label="Back to vendor list"
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
               <ArrowLeft className="h-4 w-4" /> Back
             </button>
-            <PmNameField value={pmName} onChange={setPmNameState} />
-            <VendorFields d={draft} set={setDraft} />
+            {role !== 'OWNER' && <PmNameField value={pmName} onChange={setPmNameState} />}
+            <VendorFields d={draft} set={setDraft} autoFocus={role === 'OWNER'} />
             <div className="flex gap-2">
-              <button className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Submit for Owner / Manager approval</button>
+              <button className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Submit for Owner approval</button>
               <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">Cancel</button>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">The request goes to the Owner / Manager for approval. The vendor cannot be used for quotations, purchase orders or invoices until the Owner / Manager approves it.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">The request goes to the Owner for approval. The vendor cannot be used for quotations, purchase orders or invoices until the Owner approves it.</p>
           </form>
       ) : (
-        <button type="button" onClick={() => setShowForm(true)} className="btn-attract"><span className="btn-icon"><UserPlus className="h-4 w-4" /></span>Create new vendor</button>
+        <button type="button" onClick={() => setShowForm(true)} title="Create new vendor (F5)" className="btn-attract"><span className="btn-icon"><UserPlus className="h-4 w-4" /></span>Create new vendor <kbd className="rounded border border-white/40 bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none">F5</kbd></button>
       )}
 
       {/* Vendor list */}
@@ -261,8 +327,8 @@ export function ApprovalFormModal({
       if (asApprover) {
         if (getRoleName().length < 2) throw new Error(`Set your name (${ROLE_LABEL[role]}) in the top bar first.`);
       } else {
-        if (pmName.trim().length < 2) throw new Error('Enter your name (Purchase Manager) first.');
-        setPmName(pmName);
+        if (role !== 'OWNER' && pmName.trim().length < 2) throw new Error('Enter your name (Purchase Manager) first.');
+        if (role !== 'OWNER') setPmName(pmName); // Owner: name comes from the Owner sign-in
       }
       const f = await fn();
       setForm(f);
@@ -306,7 +372,7 @@ export function ApprovalFormModal({
             <ol className="grid grid-cols-2 gap-2 text-xs">
               {[
                 { n: 1, t: 'Submitted by Purchase Manager', done: true },
-                { n: 2, t: v.status === 'REJECTED' ? 'Rejected by Owner / Manager' : 'Approved by Owner / Manager → Active', done: step >= 2, bad: v.status === 'REJECTED' },
+                { n: 2, t: v.status === 'REJECTED' ? 'Rejected by Owner' : 'Approved by Owner → Active', done: step >= 2, bad: v.status === 'REJECTED' },
               ].map((s) => (
                 <li key={s.n} className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${s.bad ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200' : s.done ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400'}`}>
                   {s.bad ? <XCircle className="h-4 w-4 shrink-0" /> : s.done ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Clock className="h-4 w-4 shrink-0" />}
@@ -321,7 +387,7 @@ export function ApprovalFormModal({
               <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-100">A. Vendor details</h3>
               {editDraft ? (
                 <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); act(() => api(`/api/vendors/${v.id}/resubmit`, { method: 'PUT', body: JSON.stringify(editDraft) }), 'Corrected vendor resubmitted for approval.'); }}>
-                  <PmNameField value={pmName} onChange={setPmNameState} />
+                  {role !== 'OWNER' && <PmNameField value={pmName} onChange={setPmNameState} />}
                   <VendorFields d={editDraft} set={setEditDraft} />
                   <div className="flex gap-2">
                     <button disabled={busy} className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">Resubmit for approval</button>
@@ -351,9 +417,9 @@ export function ApprovalFormModal({
               <p className="rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-sm">{req.justification}</p>
             </section>
 
-            {/* Owner / Manager decision */}
+            {/* Owner decision */}
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-100">C. Official approval – Owner / Manager</h3>
+              <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-100">C. Official approval – Owner</h3>
               {req.status === 'PENDING' && approver ? (
                 <div className="no-print space-y-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm">
                   <div className="font-medium text-amber-900 dark:text-amber-200">Your decision as {ROLE_LABEL[role]} ({getRoleName() || 'set your name in the top bar'})</div>
@@ -385,7 +451,7 @@ export function ApprovalFormModal({
                 </div>
               ) : req.status === 'PENDING' ? (
                 <p className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
-                  Sent to the Owner / Manager for approval. They switch to their role in the top bar and approve or reject it here. Once approved, the vendor becomes active and can be used. Inform the vendor yourself.
+                  Sent to the Owner for approval. They switch to their role in the top bar and approve or reject it here. Once approved, the vendor becomes active and can be used. Inform the vendor yourself.
                 </p>
               ) : (
                 <div className={`rounded-lg border p-3 text-sm ${req.status === 'APPROVED' ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40' : 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40'}`}>
@@ -396,7 +462,7 @@ export function ApprovalFormModal({
                       {form.checklist_items.map((i: any) => <li key={i.key}>{req.checklist[i.key] ? '☑' : '☐'} {i.label}</li>)}
                     </ul>
                   )}
-                  {req.status === 'REJECTED' && !editDraft && !approver && (
+                  {req.status === 'REJECTED' && !editDraft && (!approver || role === 'OWNER') && (
                     <button onClick={() => setEditDraft(draftFrom(v, req.justification))} className="no-print mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">Correct details & resubmit</button>
                   )}
                 </div>

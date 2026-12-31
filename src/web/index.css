@@ -12,6 +12,17 @@
   .dark option { background-color: rgb(15 23 42); color: rgb(226 232 240); }
   input[type='checkbox'], input[type='radio'] { accent-color: rgb(79 70 229); }
   .tabular-nums, td, th { font-variant-numeric: tabular-nums; }
+  /* Keyboard focus (Tab / arrow keys) is always clearly visible – low priority, so components can style their own */
+  :where(button, a[href], summary, [tabindex], input[type='checkbox']):focus-visible {
+    outline: 2px solid rgb(99 102 241);
+    outline-offset: 2px;
+  }
+  .dark :where(button, a[href], summary, [tabindex], input[type='checkbox']):focus-visible { outline-color: rgb(129 140 248); }
+  /* Boxes without their own focus style still show where the cursor is */
+  :where(input, select, textarea):focus-visible { outline: 2px solid rgb(99 102 241 / 0.6); outline-offset: 0; }
+  /* A date / time box left with Esc: selected (arrows move on), not being edited */
+  input[data-arrow-free]:focus { outline: 2px solid rgb(99 102 241) !important; outline-offset: 2px !important; caret-color: transparent; }
+  .dark input[data-arrow-free]:focus { outline-color: rgb(129 140 248) !important; }
 }
 
 /* Printing the vendor approval form: print only the form */
@@ -47,16 +58,15 @@
     background-size: 200% 100%;
     background-position: 0% 0%;
     box-shadow: 0 6px 18px -4px rgb(124 58 237 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.25);
-    transition: transform 0.15s ease, box-shadow 0.2s ease, background-position 0.4s ease;
+    transition: box-shadow 0.2s ease, background-position 0.4s ease;
   }
+  /* No tilt or lift on hover – only the colour and glow change */
   .btn-attract:hover {
-    transform: translateY(-2px);
     background-position: 100% 0%;
     box-shadow: 0 10px 26px -4px rgb(219 39 119 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.3);
   }
-  .btn-attract:active { transform: translateY(0) scale(0.99); }
   .btn-attract:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(167 139 250 / 0.7), 0 10px 26px -4px rgb(219 39 119 / 0.55); }
-  .btn-attract:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+  .btn-attract:disabled { opacity: 0.6; cursor: not-allowed; }
   /* Light sweep that runs across the button every few seconds */
   .btn-attract::after {
     content: '';
@@ -75,9 +85,7 @@
     height: 1.75rem;
     border-radius: 9999px;
     background: rgb(255 255 255 / 0.2);
-    transition: transform 0.2s ease;
   }
-  .btn-attract:hover .btn-icon { transform: rotate(90deg) scale(1.08); }
 }
 @keyframes btn-shine {
   0%, 60% { transform: translateX(-120%); }

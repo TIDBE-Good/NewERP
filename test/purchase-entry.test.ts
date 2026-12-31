@@ -167,7 +167,14 @@ describe('Invoice type – Cash / Credit / Transfer / Multiple', () => {
     const { db, app } = setup();
     const q = await request(app).post('/api/quotations').send({ vendor_id: 1, invoice_type: 'MULTIPLE', lines: [{ product_id: 1, qty: 2 }] }).expect(201);
     expect(q.body.invoice_type).toBe('MULTIPLE');
-    const q2 = await request(app).post('/api/quotations').send({ vendor_id: 1, lines: [{ product_id: 1, qty: 2 }] }).expect(201);
+    expect(q.body.credit_days).toBeNull(); // credit period only for Credit
+    // Credit needs a credit period in days
+    await request(app).post('/api/quotations').send({ vendor_id: 1, lines: [{ product_id: 1, qty: 2 }] }).expect(400);
+    await request(app).post('/api/quotations').send({ vendor_id: 1, credit_days: 0, lines: [{ product_id: 1, qty: 2 }] }).expect(400);
+    const q2 = await request(app).post('/api/quotations').send({ vendor_id: 1, credit_days: 45, lines: [{ product_id: 1, unit_rate: 120 }] }).expect(201);
+    expect(q2.body.credit_days).toBe(45);
+    expect(q2.body.lines[0].qty).toBe(1); // P/O Rate only → quantity 1
+    expect(q2.body.lines[0].unit_rate).toBe(120);
     expect(q2.body.invoice_type).toBe('CREDIT');
     await request(app).post('/api/quotations').send({ vendor_id: 1, invoice_type: 'BARTER', lines: [{ product_id: 1, qty: 2 }] }).expect(400);
     const { godown, ...b } = base;
@@ -320,6 +327,10 @@ describe('Purchase entry – batch no and expiry', () => {
     }).expect(200);
     expect(e.body.lines[0]).toMatchObject({ batch_no: 'B9', expiry_date: '2028-01-31' });
     await request(app).post('/api/purchase-entries').send({ ...base, invoice_no: 'BX-2', lines: [{ ...base.lines[0], expiry_date: '30/06/2027' }] }).expect(400);
+    // Expiry is month + year only: 2027-02 (or any day in it) is saved as the last day of that month
+    const m = await request(app).post('/api/purchase-entries').send({ ...base, invoice_no: 'BX-3', lines: [{ ...base.lines[0], expiry_date: '2027-02' }, { ...base.lines[0], expiry_date: '2028-02-05' }] }).expect(201);
+    expect(m.body.lines.map((l: any) => l.expiry_date)).toEqual(['2027-02-28', '2028-02-29']);
+    await request(app).post('/api/purchase-entries').send({ ...base, invoice_no: 'BX-4', lines: [{ ...base.lines[0], expiry_date: '2027-13' }] }).expect(400);
     db.close();
   });
 });

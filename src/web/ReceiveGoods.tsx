@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, FileText, PackageCheck, Printer, X } from 'lucide-react';
 import { api } from './api';
+import { expiryText } from '../shared/expiryMonth';
+import { KeyboardSelect } from './KeyboardSelect';
 
 /** Until checked in 2A, goods of a saved purchase entry wait in "Receiving". */
 export const WAREHOUSES = [
@@ -99,10 +101,9 @@ export function ReceiveGoods({ refreshKey, onReceived }: { refreshKey: unknown; 
   };
 
   return (
-    <section className="min-w-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-      <header className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-4 py-3 sm:px-5">
+    <section className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+      <header className="rounded-t-lg border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-4 py-3 sm:px-5">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          <span className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-400">2A</span>
           Receive Goods (GRN)
         </h2>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Choose the supplier – the products issued on their purchase entries are listed. Check which arrived, then approve the good and damaged quantities.</p>
@@ -111,13 +112,18 @@ export function ReceiveGoods({ refreshKey, onReceived }: { refreshKey: unknown; 
         <form onSubmit={save} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-[1fr_170px]">
             <label className="block"><span className={cls.label}>Supplier <span className="text-red-500">*</span></span>
-              <select className={cls.select} value={vendorId} onChange={(e) => setVendorId(e.target.value)} aria-label="Supplier">
-                <option value="">{pending.length ? 'Choose the supplier…' : 'No products waiting – save a Purchase Entry in “1. Buying” first'}</option>
-                {pending.map((v) => {
+              <KeyboardSelect
+                className={cls.select}
+                ariaLabel="Supplier"
+                placeholder="Choose the supplier…"
+                emptyText="No products waiting – save a Purchase Entry in “1. Buying” first"
+                value={vendorId}
+                onChange={setVendorId}
+                options={pending.map((v) => {
                   const bills = new Set(v.lines.map((l: any) => l.entry_id)).size;
-                  return <option key={v.vendor_id} value={v.vendor_id}>{v.vendor_name} · {v.lines.length} product{v.lines.length === 1 ? '' : 's'} to verify ({bills} purchase entr{bills === 1 ? 'y' : 'ies'})</option>;
+                  return { value: String(v.vendor_id), label: `${v.vendor_name} · ${v.lines.length} product${v.lines.length === 1 ? '' : 's'} to verify (${bills} purchase entr${bills === 1 ? 'y' : 'ies'})` };
                 })}
-              </select></label>
+              /></label>
             <label className="block"><span className={cls.label}>Received on</span>
               <input type="date" className={cls.select} value={date} min={minDate || undefined} max={today()} onChange={(e) => setDate(e.target.value)} disabled={!vendor} /></label>
           </div>
@@ -150,7 +156,7 @@ export function ReceiveGoods({ refreshKey, onReceived }: { refreshKey: unknown; 
                             <td className="px-2 font-mono text-xs">{l.item_code}</td>
                             <td className="px-2 font-medium">{l.description}</td>
                             <td className="px-2 font-mono text-xs">{l.batch_no || '—'}</td>
-                            <td className="px-2 whitespace-nowrap">{l.expiry_date ? dmy(l.expiry_date) : '—'}</td>
+                            <td className="px-2 whitespace-nowrap">{l.expiry_date ? expiryText(l.expiry_date) : '—'}</td>
                             <td className="px-2 text-right tabular-nums font-semibold">{l.qty} <span className="text-xs font-normal text-slate-500">{l.unit}</span></td>
                             <td className="px-3 py-1.5">
                               <div className="flex justify-center gap-1.5">
@@ -209,9 +215,14 @@ export function ReceiveGoods({ refreshKey, onReceived }: { refreshKey: unknown; 
                                 {s.over ? 'Too many' : s.short > 0 ? s.short : exact ? <span className="text-emerald-600 dark:text-emerald-400">✓ Exact</span> : 0}
                               </td>
                               <td className="px-2">
-                                <select className={cls.cell} value={r.store} onChange={(e) => setRow(i, { store: e.target.value })} aria-label={`Warehouse row ${i + 1}`}>
-                                  {WAREHOUSES.map((w) => <option key={w.v} value={w.v}>{w.l}</option>)}
-                                </select>
+                                <KeyboardSelect
+                                  className={cls.cell}
+                                  ariaLabel={`Warehouse row ${i + 1}`}
+                                  placeholder="Choose warehouse…"
+                                  value={r.store}
+                                  onChange={(v) => setRow(i, { store: v })}
+                                  options={WAREHOUSES.map((w) => ({ value: w.v, label: w.l }))}
+                                />
                               </td>
                             </tr>
                           );

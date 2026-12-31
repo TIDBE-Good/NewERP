@@ -6,19 +6,28 @@ import type { Db } from './db.js';
 import { AppError } from './validators.js';
 import { runWithActor } from './context.js';
 import { dailyReport, dailyReportCsv, reportDays } from './reports.js';
+import { reportCatalog, reportCsv, reportParties, runReport } from './ledgerReports.js';
 import { gstMonths, gstReport, gstReportCsv } from './gst.js';
 import { STORE_LOCATIONS } from './db.js';
 import { productCosts } from './productCosts.js';
 import { shortestExpiry } from './expiry.js';
+import { createJournal, deleteJournal, getJournal, listJournals, mfgOptions, updateJournal } from './manufacturing.js';
 import { MAX_ROUND_OFF } from '../shared/purchaseCalc.js';
+import { endOfMonth } from '../shared/expiryMonth.js';
 import {
   REFUND_MODES, RETURN_CONDITIONS, RETURN_REASONS, cancelEstimate, costRates, createEstimate, createSalesReturn, getEstimate, getSalesReturn,
   listEstimates, listSalesReturns, returnableSale,
 } from './salesBook.js';
 import { nextSeqFor } from './workflow.js';
+import { ackAlerts, listNotifications, markRead } from './notifications.js';
+import { createUser, deleteUser, getUser, listUsers, staffLoginsInUse, updateUser, userLogin, userLogout, userSession, type StaffUser } from './users.js';
+import { ACCESS_TABS, STAFF_ROLES, accessLabel, tabForRequest } from '../shared/access.js';
+import { waConnect, waLogout, waStatus, type WaStatus } from './whatsapp.js';
+import { activeEngine, askAssistant, scopeAreas, suggestionsFor, type AssistantScope, type ChatTurn } from './assistant.js';
+import { forgetLearned, learningStats, rateTurn } from './assistantLearning.js';
 import {
-  ADJUST_REASONS, ADJUST_STORES, adminLogin, adminLogout, adminPinIsSet, adminSession, changeAdminPin, createStockAdjustment,
-  getStockAdjustment, listStockAdjustments, setupAdminPin, stockAdjustmentsCsv,
+  ADJUST_REASONS, ADJUST_STORES, changePin, createStockAdjustment, pinIsSet, pinLogin, pinLogout, roleSession, setupPin, type PinRole,
+  getStockAdjustment, listStockAdjustments, stockAdjustmentsCsv,
 } from './stockAdjust.js';
 import {
   PAYMENT_MODES, billsWithStatus, createPurchaseReturn, createSupplierPayment, getPurchaseReturn, ledgerCsv,
@@ -78,13 +87,48 @@ export function createApp(db: Db) {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
   // Remember who is making each request so the activity log / daily report shows "Done by"
-  // Admin is PIN-protected: the Admin role only counts with a valid Admin session token
-  const adminToken = (req: Request) => String(req.header('x-admin-token') || '');
+  // Admin and Owner are PIN-protected: those roles only count with a valid session token OF THAT ROLE
+  // Employees sign in with the username / password the Owner or Admin gave them: role and name come from that login.
+  // Tokens may also come in the address (?at= / ?ut=) for downloads opened by a plain link.
+  const qTok = (req: Request, k: string) => (req.method === 'GET' && typeof req.query[k] === 'string' ? String(req.query[k]) : '');
+  const adminToken = (req: Request) => String(req.header('x-admin-token') || qTok(req, 'at') || '');
+  const userToken = (req: Request) => String(req.header('x-user-token') || qTok(req, 'ut') || '');
+  const staffOf = (req: Request): StaffUser | null => (req as any).staff ?? null;
   app.use((req, _res, next) => {
-    if (String(req.header('x-user-role') || '') === 'ADMIN') {
-      const s = adminSession(db, adminToken(req));
-      if (s) req.headers['x-user-name'] = encodeURIComponent(s.name);
+    const claimed = String(req.header('x-user-role') || '');
+    const staff = userSession(db, userToken(req));
+    (req as any).staff = staff;
+    if (staff) {
+      req.headers['x-user-role'] = staff.role;
+      req.headers['x-user-name'] = encodeURIComponent(staff.name);
+    } else if (claimed === 'OWNER') {
+      const s = roleSession(db, adminToken(req));
+      if (s && s.role === 'OWNER') req.headers['x-user-name'] = encodeURIComponent(s.name);
       else { delete req.headers['x-user-role']; delete req.headers['x-user-name']; }
+    } else if (claimed === 'ADMIN' || ((STAFF_ROLES as readonly string[]).includes(claimed) && staffLoginsInUse(db))) {
+      delete req.headers['x-user-role']; delete req.headers['x-user-name'];
+    }
+    next();
+  });
+
+  // Tab access: an employee may only work in the tabs ticked on their login. Once logins are in use,
+  // nobody can change anything without signing in (employee login, or Owner PIN).
+  const OPEN_PATHS = /^\/api\/(auth|owner|health)(\/|$)/;
+  app.use((req, res, next) => {
+    if (!req.path.startsWith('/api/') || OPEN_PATHS.test(req.path)) return next();
+    const tab = tabForRequest(req.method, req.path);
+    const staff = staffOf(req);
+    if (staff) {
+      if (tab && !staff.tabs.includes(tab)) {
+        res.status(403).json({ error: { code: 'NO_ACCESS', message: `You do not have access to ${accessLabel(tab)}. Ask the Owner to give it to your login.` } });
+        return;
+      }
+      return next();
+    }
+    const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    if ((write || tab) && staffLoginsInUse(db) && !roleSession(db, adminToken(req))) {
+      res.status(401).json({ error: { code: 'SIGN_IN', message: 'Sign in first.' } });
+      return;
     }
     next();
   });
@@ -92,7 +136,8 @@ export function createApp(db: Db) {
   app.use((req, _res, next) => {
     let name = '';
     try { name = decodeURIComponent(String(req.header('x-user-name') || '')).trim().slice(0, 80); } catch { name = ''; }
-    runWithActor(name.length >= 2 ? name : null, () => next());
+    const role = String(req.header('x-user-role') || '');
+    runWithActor(name.length >= 2 ? name : null, () => next(), name.length >= 2 && (ROLES as readonly string[]).includes(role) ? role : null);
   });
 
   const wrap = (fn: (req: Request, res: Response) => Promise<void> | void) => (req: Request, res: Response, next: NextFunction) => {
@@ -166,12 +211,12 @@ export function createApp(db: Db) {
   }));
   // Step 1: Purchase Manager submits the registration (goes to Manager / Admin for approval)
   app.post('/api/vendors', wrap((req, res) => {
-    requireRole(actorOf(req), ['PURCHASE_MANAGER'], 'register a vendor');
+    requireRole(actorOf(req), ['PURCHASE_MANAGER', 'OWNER'], 'register a vendor');
     res.status(201).json(registerVendor(db, actorOf(req), vendorBody.parse(req.body)));
   }));
   // Rejected vendor: correct the details and send for approval again
   app.put('/api/vendors/:id/resubmit', wrap((req, res) => {
-    requireRole(actorOf(req), ['PURCHASE_MANAGER'], 'resubmit a vendor');
+    requireRole(actorOf(req), ['PURCHASE_MANAGER', 'OWNER'], 'resubmit a vendor');
     res.json(resubmitVendor(db, actorOf(req), Number(req.params.id), vendorBody.parse(req.body)));
   }));
   // The approval form (vendor details, request, decision, sending, history, audit trail)
@@ -209,14 +254,16 @@ export function createApp(db: Db) {
       delivery_days: z.number().int().positive().optional(),
       notes: z.string().optional(),
       invoice_type: z.enum(INVOICE_TYPES).default('CREDIT'),
+      credit_days: z.number({ invalid_type_error: 'Enter the credit period in days.' }).int('Credit period must be whole days.').min(1, 'Credit period must be at least 1 day.').max(365, 'Credit period can be at most 365 days.').nullable().optional(),
       lines: z.array(z.object({
         product_id: z.number().int().positive(),
-        qty: z.number().positive(),
+        qty: z.number().positive().default(1), // P/O Rate only on screen → quantity 1, real quantity goes on the Purchase Bill
         unit_rate: z.number().min(0).optional(), // defaults to the product's standard cost
         gst_rate: z.number().min(0).max(28).optional(),
       })).min(1),
-    }).parse(req.body);
-    res.status(201).json(createQuotation(db, b));
+    }).refine((x) => x.invoice_type !== 'CREDIT' || x.credit_days != null, { message: 'Enter the credit period (days) for a Credit invoice.', path: ['credit_days'] })
+      .parse(req.body);
+    res.status(201).json(createQuotation(db, { ...b, credit_days: b.invoice_type === 'CREDIT' ? b.credit_days : null }));
   }));
   app.post('/api/quotations/:id/approve', wrap((req, res) => {
     res.json(approveQuotation(db, Number(req.params.id), String(req.body?.approved_by || 'Purchase Head')));
@@ -251,15 +298,98 @@ export function createApp(db: Db) {
   app.get('/api/reports/days', wrap((_req, res) => {
     res.json(reportDays(db));
   }));
-  // ---- Admin sign-in (PIN) ----
-  app.get('/api/admin/status', wrap((req, res) => {
-    const s = adminSession(db, adminToken(req));
-    res.json({ pin_set: adminPinIsSet(db), signed_in: !!s, name: s?.name ?? null });
+  // ---- Owner sign-in (PIN) ----
+  app.get('/api/owner/status', wrap((req, res) => {
+    const s = roleSession(db, adminToken(req));
+    const mine = s?.role === 'OWNER' ? s : null;
+    res.json({ pin_set: pinIsSet(db, 'OWNER'), signed_in: !!mine, name: mine?.name ?? null });
   }));
-  app.post('/api/admin/setup', wrap((req, res) => { res.status(201).json(setupAdminPin(db, req.body ?? {})); }));
-  app.post('/api/admin/login', wrap((req, res) => { res.json(adminLogin(db, req.body ?? {})); }));
-  app.post('/api/admin/logout', wrap((req, res) => { adminLogout(db, adminToken(req)); res.json({ ok: true }); }));
-  app.post('/api/admin/change-pin', wrap((req, res) => { res.json(changeAdminPin(db, adminToken(req), req.body ?? {})); }));
+  app.post('/api/owner/setup', wrap((req, res) => { res.status(201).json(setupPin(db, 'OWNER', req.body ?? {})); }));
+  app.post('/api/owner/login', wrap((req, res) => { res.json(pinLogin(db, 'OWNER', req.body ?? {})); }));
+  app.post('/api/owner/logout', wrap((req, res) => { pinLogout(db, adminToken(req)); res.json({ ok: true }); }));
+  app.post('/api/owner/change-pin', wrap((req, res) => { res.json(changePin(db, 'OWNER', adminToken(req), req.body ?? {})); }));
+
+  // ---- Auth status & employee logins ----
+  app.get('/api/auth/status', wrap((req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ logins_in_use: staffLoginsInUse(db), user: userSession(db, userToken(req)), tabs: ACCESS_TABS });
+  }));
+  app.post('/api/auth/login', wrap((req, res) => { res.json(userLogin(db, req.body ?? {})); }));
+  app.post('/api/auth/logout', wrap((req, res) => { userLogout(db, userToken(req)); res.json({ ok: true }); }));
+
+  // ---- Owner: give logins to employees (name, username, password, role, tabs) ----
+  const staffAdmin = (req: Request) => {
+    const s = roleSession(db, adminToken(req));
+    if (!s || s.role !== 'OWNER') throw new AppError(403, 'OWNER_ADMIN_ONLY', 'Only the Owner can manage staff logins – sign in with the Owner PIN.');
+    return s;
+  };
+  app.get('/api/users', wrap((req, res) => { staffAdmin(req); res.json(listUsers(db)); }));
+  app.get('/api/users/:id', wrap((req, res) => { staffAdmin(req); res.json(getUser(db, Number(req.params.id))); }));
+  app.post('/api/users', wrap((req, res) => { const s = staffAdmin(req); res.status(201).json(createUser(db, s.name, req.body)); }));
+  app.put('/api/users/:id', wrap((req, res) => { staffAdmin(req); res.json(updateUser(db, Number(req.params.id), req.body)); }));
+  app.delete('/api/users/:id', wrap((req, res) => {
+    staffAdmin(req);
+    const out = deleteUser(db, Number(req.params.id));
+    void waLogout(`user-${Number(req.params.id)}`);
+    res.json(out);
+  }));
+
+  // ---- WhatsApp settings: Owner links WhatsApp by scanning a QR code ----
+  const waKey = (req: Request) => {
+    const s = roleSession(db, adminToken(req));
+    if (s && s.role === 'OWNER') return { key: 'owner', who: s.name };
+    throw new AppError(401, 'SIGN_IN', 'Sign in as Owner with the PIN to link WhatsApp.');
+  };
+  const waReply = (res: Response, who: string, st: WaStatus) => { res.setHeader('Cache-Control', 'no-store'); res.json({ ...st, who }); };
+  app.get('/api/whatsapp/status', wrap((req, res) => { const w = waKey(req); waReply(res, w.who, waStatus(w.key)); }));
+  app.post('/api/whatsapp/connect', wrap(async (req, res) => { const w = waKey(req); waReply(res, w.who, await waConnect(w.key)); }));
+  app.post('/api/whatsapp/logout', wrap(async (req, res) => { const w = waKey(req); waReply(res, w.who, await waLogout(w.key)); }));
+
+  // ---- ERP Assistant (chat bubble): answers only from the data this person may see ----
+  const assistantScope = (req: Request): AssistantScope => {
+    const staff = staffOf(req);
+    if (staff) return { who: staff.name, role: staff.role, full: false, tabs: staff.tabs };
+    const s = roleSession(db, adminToken(req));
+    if (s) return { who: s.name, role: s.role, full: true, tabs: [] };
+    throw new AppError(401, 'SIGN_IN', 'Sign in first – with your login, or as Owner / Admin with the PIN – to use the assistant.');
+  };
+  app.get('/api/assistant/info', wrap(async (req, res) => {
+    const sc = assistantScope(req);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ who: sc.who, role: sc.role, full: sc.full, areas: scopeAreas(sc), suggestions: suggestionsFor(sc), engine: await activeEngine() });
+  }));
+  app.post('/api/assistant/chat', wrap(async (req, res) => {
+    const sc = assistantScope(req);
+    const message = String(req.body?.message ?? '').trim();
+    if (!message) throw new AppError(400, 'MESSAGE_REQUIRED', 'Type a question first.');
+    if (message.length > 1000) throw new AppError(400, 'MESSAGE_TOO_LONG', 'Please keep the question under 1000 letters.');
+    const history: ChatTurn[] = (Array.isArray(req.body?.history) ? req.body.history : [])
+      .slice(-10)
+      .filter((h: any) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.text === 'string')
+      .map((h: any) => ({ role: h.role, text: String(h.text).slice(0, 2000) }));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await askAssistant(db, sc, message, history));
+  }));
+  // 👍 / 👎 under an answer – the assistant learns from it (only the person who asked may rate their own answer)
+  app.post('/api/assistant/feedback', wrap((req, res) => {
+    const sc = assistantScope(req);
+    const id = Number(req.body?.id);
+    if (!Number.isInteger(id) || id <= 0 || typeof req.body?.helpful !== 'boolean') throw new AppError(400, 'BAD_FEEDBACK', 'Send the answer id and helpful: true or false.');
+    const r = rateTurn(db, { who: sc.who, role: sc.role }, id, req.body.helpful);
+    if (!r) throw new AppError(404, 'NOT_FOUND', 'That answer was not found.');
+    res.json({ ok: true, ...r });
+  }));
+  // What the assistant has learned from the team's chats – Owner / Admin only (it shows how people asked)
+  app.get('/api/assistant/learning', wrap((req, res) => {
+    if (!assistantScope(req).full) throw new AppError(403, 'OWNER_ONLY', 'Only the Owner / Admin can review what the assistant has learned.');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(learningStats(db));
+  }));
+  app.delete('/api/assistant/learning/:id', wrap((req, res) => {
+    if (!assistantScope(req).full) throw new AppError(403, 'OWNER_ONLY', 'Only the Owner / Admin can remove what the assistant has learned.');
+    if (!forgetLearned(db, Number(req.params.id))) throw new AppError(404, 'NOT_FOUND', 'That learned wording was not found.');
+    res.json({ ok: true });
+  }));
 
   // ---- Stock adjustment (Admin only to create; everyone can see the register) ----
   // Shortest expiry first – per product, from the purchase batches still in stock
@@ -275,6 +405,55 @@ export function createApp(db: Db) {
   app.get('/api/stock/adjustments/:id', wrap((req, res) => { res.json(getStockAdjustment(db, Number(req.params.id))); }));
   app.post('/api/stock/adjustments', wrap((req, res) => { res.status(201).json(createStockAdjustment(db, adminToken(req), req.body ?? {})); }));
 
+  // ---- Production: manufacturing journal (components used → product made) ----
+  app.get('/api/manufacturing/options', wrap((_req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json(mfgOptions(db)); }));
+  app.get('/api/manufacturing/journals', wrap((req, res) => { res.json(listJournals(db, req.query)); }));
+  app.get('/api/manufacturing/journals/:id', wrap((req, res) => { res.json(getJournal(db, Number(req.params.id))); }));
+  const mfgBody = (body: unknown) => {
+    const row = z.object({ product_id: z.number().int().positive('Choose the item.'), store: z.string().optional(), qty: z.number().positive('Quantity must be more than 0.') });
+    const b = z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the date.').optional(),
+      product_id: z.number({ invalid_type_error: 'Choose the product to make.' }).int().positive('Choose the product to make.'),
+      store: z.string().optional(),
+      qty: z.number({ invalid_type_error: 'Enter the quantity to make.' }).positive('Quantity to make must be more than 0.'),
+      quote_price: z.number().min(0, 'Price to quote cannot be negative.').nullable().optional(),
+      quote_total: z.number().min(0, 'Price to quote cannot be negative.').nullable().optional(),
+      bom_id: z.number().int().positive().nullable().optional(),
+      narration: z.string().max(500).nullable().optional(),
+      components: z.array(row.extend({ rate: z.number().min(0, 'Rate cannot be negative.'), gst_rate: z.number().nullable().optional(), disc_pct: z.number().min(0, 'Discount cannot be negative.').max(100, 'Discount cannot be more than 100%.').nullable().optional() })).min(1, 'Add at least one component.'),
+      discount_type: z.enum(['PCT', 'AMT']).optional(),
+      discount_value: z.number().min(0, 'Discount cannot be negative.').nullable().optional(),
+      byproducts: z.array(row.extend({ cost_pct: z.number().min(0).max(99.99, '% of cost must be below 100.') })).optional(),
+      costs: z.array(z.object({ description: z.string().max(120), pct: z.number().min(0).max(1000).nullable().optional(), amount: z.number().min(0).nullable().optional() })).optional(),
+      save_bom_name: z.string().max(80).nullable().optional(),
+    }).parse(body);
+    return b;
+  };
+  app.post('/api/manufacturing/journals', wrap((req, res) => { res.status(201).json(createJournal(db, mfgBody(req.body))); }));
+  // Edit a production bill: same number, stock re-done
+  app.put('/api/manufacturing/journals/:id', wrap((req, res) => { res.json(updateJournal(db, Number(req.params.id), mfgBody(req.body))); }));
+  // Delete: raw materials back to stock, product made out of stock; the number is used again by the next bill
+  // Owner / Admin notifications: everything the employees (Purchase Manager, Manager) do; deletes pop up
+  const notifyRole = (req: Request) => {
+    const s = roleSession(db, adminToken(req));
+    if (!s) throw new AppError(403, 'OWNER_ADMIN_ONLY', 'Notifications are for the Owner and the Admin – sign in with the PIN.');
+    return s.role;
+  };
+  app.get('/api/notifications', wrap((req, res) => { res.json(listNotifications(db, notifyRole(req), Number(req.query.limit) || 100)); }));
+  app.post('/api/notifications/read', wrap((req, res) => { const up = Number(req.body?.up_to); res.json(markRead(db, notifyRole(req), up > 0 ? up : undefined)); }));
+  app.post('/api/notifications/ack', wrap((req, res) => { const up = Number(req.body?.up_to); res.json(ackAlerts(db, notifyRole(req), up > 0 ? up : undefined)); }));
+  app.delete('/api/manufacturing/journals/:id', wrap((req, res) => { res.json(deleteJournal(db, Number(req.params.id))); }));
+
+  // All reports in one list (purchase / sales ledgers, notes, stock, production, GST) – open to every user
+  app.get('/api/reports/catalog', wrap((_req, res) => { res.json({ reports: reportCatalog(), parties: reportParties(db) }); }));
+  app.get('/api/reports/ledger', wrap((req, res) => { res.json(runReport(db, req.query as any)); }));
+  app.get('/api/reports/ledger.csv', wrap((req, res) => {
+    const { name, csv } = reportCsv(db, req.query as any);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(csv);
+  }));
   app.get('/api/reports/daily', wrap((req, res) => {
     res.json(dailyReport(db, String(req.query.date || '')));
   }));
@@ -401,6 +580,7 @@ export function createApp(db: Db) {
       vendor_id: z.number({ invalid_type_error: 'Select the supplier.' }).int().positive('Select the supplier.'),
       reverse_charge: z.boolean().optional(),
       payment_mode: z.enum(PURCHASE_PAYMENT_MODES).default('CREDIT'),
+      credit_days: z.number().int().min(1).max(365).nullable().optional(),
       godown: z.enum(GODOWNS).default('MAIN_GODOWN'),
       cess: money, discount: money, freight: money, tcs: money,
       round_off: z.number().min(-MAX_ROUND_OFF, `Round off can be at most ₹${MAX_ROUND_OFF} either way.`).max(MAX_ROUND_OFF, `Round off can be at most ₹${MAX_ROUND_OFF} either way.`).nullable().optional(),
@@ -415,7 +595,7 @@ export function createApp(db: Db) {
         }).nullable().optional(),
         description: z.string().max(200).optional(),
         batch_no: z.string().max(40, 'Batch no. is too long (max 40).').nullable().optional(),
-        expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expiry must be a date.').nullable().optional().or(z.literal('')),
+        expiry_date: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/, 'Expiry must be a month (mm/yyyy).').refine((v) => endOfMonth(v) != null, 'Expiry month must be 01 to 12.').nullable().optional().or(z.literal('')),
         qty: z.number().positive('Quantity must be more than 0.'),
         mrp: z.number().min(0).optional(),
         rate: z.number().min(0, 'Rate cannot be negative.'),
@@ -423,6 +603,8 @@ export function createApp(db: Db) {
         disc_amt: z.number().min(0).nullable().optional(),
         gst_rate: z.number().min(0).max(28).optional(),
       }).refine((l) => l.product_id != null || l.new_product != null, 'Select or type the product name.')).min(1, 'Add at least one item.'),
+    }).superRefine((x, ctx) => {
+      if (x.payment_mode === 'CREDIT' && x.credit_days == null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter Credit Days for a Credit invoice.', path: ['credit_days'] });
     }).parse(body);
   };
   app.post('/api/purchase-entries', wrap((req, res) => {

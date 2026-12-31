@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Lock, Minus, Plus, Printer, SlidersHorizontal, X } from 'lucide-react';
 import { api, isAdmin } from './api';
+import { fromMaxDate, maxFilterDate, onRangeDateChange } from './DateField';
+import { KeyboardSelect } from './KeyboardSelect';
 
 /**
  * Admin-only stock adjustment (add / remove stock by hand) and the adjustment register.
@@ -26,8 +28,8 @@ export const ADJ_CHIP: Record<string, string> = {
 /** Shown to everyone who is not Admin. */
 export function AdminOnlyNote() {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400" title="Switch to Admin (with the Admin PIN) at the top of the page">
-      <Lock className="h-3.5 w-3.5" /> Only Admin can add / remove stock
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400" title="Switch to Admin or Owner (with the PIN) at the top of the page">
+      <Lock className="h-3.5 w-3.5" /> Only Admin / Owner can add / remove stock
     </span>
   );
 }
@@ -67,7 +69,16 @@ export function StockAdjustForm({ productId, initialType, onClose, onSaved }: {
   }, [pid]);
   useEffect(() => { setReasonCode(''); }, [type]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) {
+        e.preventDefault();
+        active.blur();
+        return;
+      }
+      onClose();
+    };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
@@ -81,7 +92,7 @@ export function StockAdjustForm({ productId, initialType, onClose, onSaved }: {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAdmin()) { setErr('Only the Admin can add or remove stock. Switch to Admin (with the Admin PIN) at the top of the page.'); return; }
+    if (!isAdmin()) { setErr('Only the Admin or the Owner can add or remove stock. Switch to Admin or Owner (with the PIN) at the top of the page.'); return; }
     if (!reasonCode) { setErr('Choose the reason type.'); return; }
     if (reason.trim().length < 5) { setErr('Write the reason (at least 5 letters) – it is mandatory.'); return; }
     setSaving(true); setErr(null);
@@ -99,12 +110,12 @@ export function StockAdjustForm({ productId, initialType, onClose, onSaved }: {
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form onSubmit={save} className="w-full max-w-xl rounded-xl bg-white shadow-xl dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"><SlidersHorizontal className="h-5 w-5 text-indigo-500" /> Stock adjustment <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Admin</span></h2>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"><SlidersHorizontal className="h-5 w-5 text-indigo-500" /> Stock adjustment <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Admin / Owner</span></h2>
           <button type="button" onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
         <div className="space-y-4 px-5 py-4 text-sm">
           {!isAdmin() && (
-            <p className="flex items-center gap-2 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><Lock className="h-4 w-4" /> Only the Admin can do this. Switch to Admin at the top of the page.</p>
+            <p className="flex items-center gap-2 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><Lock className="h-4 w-4" /> Only the Admin or the Owner can do this. Switch to Admin or Owner at the top of the page.</p>
           )}
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Add or remove">
             {(['ADD', 'REMOVE'] as const).map((t) => (
@@ -120,20 +131,29 @@ export function StockAdjustForm({ productId, initialType, onClose, onSaved }: {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block sm:col-span-2">
               <span className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Product <span className="text-red-600">*</span></span>
-              <select className={ctl} value={pid} onChange={(e) => { setPid(e.target.value); setStore(''); }}>
-                <option value="">Choose the product…</option>
-                {products.map((p) => <option key={p.id} value={p.id}>{p.sku} – {p.name}</option>)}
-              </select>
+              <KeyboardSelect
+                className={ctl}
+                ariaLabel="Product"
+                placeholder="Choose the product…"
+                value={pid}
+                onChange={(v) => { setPid(v); setStore(''); }}
+                options={products.map((p) => ({ value: String(p.id), label: `${p.sku} – ${p.name}` }))}
+              />
             </label>
             <label className="block">
               <span className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Store <span className="text-red-600">*</span></span>
-              <select className={ctl} value={store} onChange={(e) => setStore(e.target.value)} disabled={!pid}>
-                <option value="">Choose…</option>
-                {(opts?.stores ?? []).map((s) => {
+              <KeyboardSelect
+                className={ctl}
+                ariaLabel="Store"
+                placeholder="Choose…"
+                disabled={!pid}
+                value={store}
+                onChange={setStore}
+                options={(opts?.stores ?? []).map((s) => {
                   const q = Number((detail?.stores as any[] | undefined)?.find((x) => x.store === s)?.qty ?? 0);
-                  return <option key={s} value={s}>{STORE_NAME[s] ?? s} ({qtyFmt(q)})</option>;
+                  return { value: s, label: `${STORE_NAME[s] ?? s} (${qtyFmt(q)})` };
                 })}
-              </select>
+              />
             </label>
             <label className="block">
               <span className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Quantity to {type === 'ADD' ? 'add' : 'remove'} <span className="text-red-600">*</span></span>
@@ -155,10 +175,14 @@ export function StockAdjustForm({ productId, initialType, onClose, onSaved }: {
 
           <label className="block">
             <span className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Why is stock being {type === 'ADD' ? 'added' : 'removed'}? <span className="text-red-600">*</span></span>
-            <select className={ctl} value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
-              <option value="">Choose the reason type…</option>
-              {Object.entries(opts?.reasons?.[type] ?? {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            <KeyboardSelect
+              className={ctl}
+              ariaLabel="Reason type"
+              placeholder="Choose the reason type…"
+              value={reasonCode}
+              onChange={setReasonCode}
+              options={Object.entries(opts?.reasons?.[type] ?? {}).map(([k, v]) => ({ value: k, label: v }))}
+            />
           </label>
           <label className="block">
             <span className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Reason – what happened <span className="text-red-600">*</span></span>
@@ -183,7 +207,7 @@ export function StockAdjustForm({ productId, initialType, onClose, onSaved }: {
 }
 
 /** Register of every Admin stock adjustment – date range, type filter, totals by reason, Excel and print. */
-export function StockAdjustRegister({ refreshKey, code = '4C' }: { refreshKey?: unknown; code?: string }) {
+export function StockAdjustRegister({ refreshKey }: { refreshKey?: unknown }) {
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(todayLocal());
   const [type, setType] = useState('');
@@ -197,7 +221,6 @@ export function StockAdjustRegister({ refreshKey, code = '4C' }: { refreshKey?: 
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50 sm:px-5">
         <div>
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            <span className="rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">{code}</span>
             Stock adjustment report (Admin)
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Every time stock was added or removed by hand – who did it, why, and the quantity before and after.</p>
@@ -209,12 +232,21 @@ export function StockAdjustRegister({ refreshKey, code = '4C' }: { refreshKey?: 
       </header>
       <div className="space-y-4 p-4 sm:p-5">
         <div className="no-print flex flex-wrap items-end gap-2">
-          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">From</span><input type="date" className={ctl} value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">To</span><input type="date" className={ctl} value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">From</span><input type="date" className={ctl} value={from} max={fromMaxDate(to)} onChange={(e) => onRangeDateChange(e, setFrom)} /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">To</span><input type="date" className={ctl} value={to} min={from} max={maxFilterDate()} onChange={(e) => onRangeDateChange(e, setTo)} /></label>
           <label className="block w-44"><span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Show</span>
-            <select className={ctl} value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">Added and removed</option><option value="ADD">Added only</option><option value="REMOVE">Removed only</option>
-            </select>
+            <KeyboardSelect
+              className={ctl}
+              ariaLabel="Show"
+              placeholder="Added and removed"
+              value={type}
+              onChange={setType}
+              options={[
+                { value: '', label: 'Added and removed' },
+                { value: 'ADD', label: 'Added only' },
+                { value: 'REMOVE', label: 'Removed only' },
+              ]}
+            />
           </label>
         </div>
         {err && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{err}</p>}
@@ -249,7 +281,7 @@ export function StockAdjustRegister({ refreshKey, code = '4C' }: { refreshKey?: 
                           <td className="py-2 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{qtyFmt(r.qty_before)} → <strong className="text-slate-900 dark:text-slate-100">{qtyFmt(r.qty_after)}</strong></td>
                           <td className="py-2 pr-3 text-right tabular-nums">{r.value ? rupees(r.value) : '–'}</td>
                           <td className="max-w-xs py-2 pr-3"><div className="font-medium">{r.reason_label}</div><div className="text-xs text-slate-600 dark:text-slate-400">{r.reason}</div></td>
-                          <td className="py-2 pr-3">{r.done_by}<div className="text-xs text-slate-500 dark:text-slate-400">Admin</div></td>
+                          <td className="py-2 pr-3">{r.done_by}<div className="text-xs text-slate-500 dark:text-slate-400">{r.done_role === 'OWNER' ? 'Owner' : 'Admin'}</div></td>
                         </tr>
                       ))}
                     </tbody>
@@ -267,7 +299,7 @@ export function StockAdjustRegister({ refreshKey, code = '4C' }: { refreshKey?: 
                 </div>
               </>
             )}
-            <p className="text-xs text-slate-500 dark:text-slate-400">Value = quantity × last purchase rate. Also listed in the Daily work report under “4C Stock adjustment (Admin)”.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Value = quantity × last purchase rate. Also listed in the Daily work report under “Stock adjustment (Admin)”.</p>
           </>
         )}
       </div>
