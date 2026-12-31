@@ -80,7 +80,11 @@ export async function api<T = any>(url: string, opts?: RequestInit): Promise<T> 
       ...(opts?.headers || {}),
     },
   });
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    throw new Error(`The ERP API returned a non-JSON response for ${url}. Check the Vercel API routing and backend deployment.`);
+  }
+  const data = await res.json();
   if (!res.ok) throw new Error(data?.error?.message || `Request failed (${res.status})`);
   return data;
 }
